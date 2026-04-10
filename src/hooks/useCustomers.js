@@ -1,99 +1,86 @@
 import { useState, useCallback } from 'react';
-import { collection, query, where, getDocs, doc, writeBatch } from 'firebase/firestore';
-import { db } from '../services/firebase';
+import { collection, query, where, getDocs, doc, writeBatch, addDoc, deleteDoc } from 'firebase/firestore';
+import { db, auth } from '../services/firebase';
 
-export const useCustomers = (adminUid) => {
+export const useCustomers = () => {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Busca todos os clientes e monta a "Árvore de Indicações"
+  const getAdminUid = () => auth.currentUser?.uid;
+
+  // Busca Clientes
   const fetchCustomers = useCallback(async () => {
-    if (!adminUid) return;
+    const uid = getAdminUid();
+    if (!uid) return;
     setLoading(true);
     try {
-      const ref = collection(db, `admins/${adminUid}/customers`);
-      const snapshot = await getDocs(ref);
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setCustomers(data);
+      const snapshot = await getDocs(collection(db, `admins/${uid}/customers`));
+      setCustomers(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     } catch (error) {
       console.error("Erro ao buscar clientes:", error);
     } finally {
       setLoading(false);
     }
-  }, [adminUid]);
+  }, []);
 
-  // LÓGICA COMPLEXA DE MERGE (UNIFICAÇÃO)
-  const updateOrMergeCustomer = async (sourceCustomerId, newName) => {
-    if (!adminUid) return;
+  // Adicionar Manual
+  const addCustomer = async (data) => {
+    const uid = getAdminUid();
+    if (!uid) return;
+    await addDoc(collection(db, `admins/${uid}/customers`), { ...data, purchases: 0 });
+    await fetchCustomers();
+  };
+
+  // Excluir Manual
+  const deleteCustomer = async (id) => {
+    const uid = getAdminUid();
+    if (!uid) return;
+    await deleteDoc(doc(db, `admins/${uid}/customers`, id));
+    await fetchCustomers();
+  };
+
+  // LÓGICA DE MERGE (UNIFICAÇÃO)
+  const updateOrMergeCustomer = async (sourceId, newName) => {
+    const uid = getAdminUid();
+    if (!uid) return;
     
-    try {
-      const customersRef = collection(db, `admins/${adminUid}/customers`);
-      
-      // 1. Verifica se já existe um cliente com o "newName" (case insensitive simplificado)
-      const q = query(customersRef, where("name", "==", newName.trim()));
-      const duplicateSnapshot = await getDocs(q);
+    const customersRef = collection(db, `admins/${uid}/customers`);
+    const q = query(customersRef, where("name", "==", newName.trim()));
+    const duplicateSnapshot = await getDocs(q);
 
-      const sourceCustomerDoc = customers.find(c => c.id === sourceCustomerId);
+    const sourceDoc = customers.find(c => c.id === sourceId);
 
-      // Se NÃO existe duplicata, apenas atualiza o nome normalmente
-      if (duplicateSnapshot.empty) {
-        const batch = writeBatch(db);
-        const docRef = doc(db, `admins/${adminUid}/customers`, sourceCustomerId);
-        batch.update(docRef, { name: newName.trim() });
-        await batch.commit();
-        await fetchCustomers();
-        return { success: true, merged: false };
-      }
-
-      // Se EXISTE, iniciamos o Merge (Unificação)
-      const targetCustomerDoc = duplicateSnapshot.docs[0];
-      const targetCustomerId = targetCustomerDoc.id;
-
-      // Impede merge com ele mesmo
-      if (sourceCustomerId === targetCustomerId) return { success: true, merged: false };
-
+    // Se NÃO tem nome igual, apenas atualiza
+    if (duplicateSnapshot.empty) {
       const batch = writeBatch(db);
-      const targetData = targetCustomerDoc.data();
-
-      // A) Soma a quantidade de compras do Source no Target
-      const newTotalPurchases = (targetData.purchases || 0) + (sourceCustomerDoc.purchases || 0);
-      batch.update(targetCustomerDoc.ref, { purchases: newTotalPurchases });
-
-      // B) Atualiza Histórico de Vendas (Sales)
-      const salesQuery = query(collection(db, `admins/${adminUid}/sales`), where("customerId", "==", sourceCustomerId));
-      const salesSnap = await getDocs(salesQuery);
-      salesSnap.forEach(sale => batch.update(sale.ref, { customerId: targetCustomerId, customerName: newName }));
-
-      // C) Atualiza Encomendas Pendentes (Reservations)
-      const resQuery = query(collection(db, `admins/${adminUid}/reservations`), where("customerId", "==", sourceCustomerId));
-      const resSnap = await getDocs(resQuery);
-      resSnap.forEach(res => batch.update(res.ref, { customerId: targetCustomerId, customerName: newName }));
-
-      // D) Atualiza Indicações (Quem foi indicado pelo Source agora é indicado pelo Target)
-      const referralsQuery = query(collection(db, `admins/${adminUid}/customers`), where("referredBy", "==", sourceCustomerId));
-      const referralsSnap = await getDocs(referralsQuery);
-      referralsSnap.forEach(refDoc => batch.update(refDoc.ref, { referredBy: targetCustomerId }));
-
-      // E) Deleta o cadastro antigo (Source)
-      const sourceRef = doc(db, `admins/${adminUid}/customers`, sourceCustomerId);
-      batch.delete(sourceRef);
-
-      // Executa toda a operação de uma vez
+      batch.update(doc(db, `admins/${uid}/customers`, sourceId), { name: newName.trim() });
       await batch.commit();
-      await fetchCustomers(); // Atualiza o estado
-      
-      return { success: true, merged: true, message: "Clientes unificados com sucesso!" };
-
-    } catch (error) {
-      console.error("Erro no Merge de Clientes:", error);
-      return { success: false, error };
+      await fetchCustomers();
+      return { merged: false };
     }
+
+    // Se EXISTE, faz a unificação!
+    const targetDoc = duplicateSnapshot.docs[0];
+    if (sourceId === targetDoc.id) return { merged: false }; // Evita fundir com ele mesmo
+
+    const batch = writeBatch(db);
+    
+    // Soma compras
+    const newTotalPurchases = (targetDoc.data().purchases || 0) + (sourceDoc.purchases || 0);
+    batch.update(targetDoc.ref, { purchases: newTotalPurchases });
+
+    // Move os "Filhos" indicados para o novo "Pai"
+    const referralsQ = query(customersRef, where("referredBy", "==", sourceDoc.name));
+    const referralsSnap = await getDocs(referralsQ);
+    referralsSnap.forEach(refDoc => batch.update(refDoc.ref, { referredBy: newName.trim() }));
+
+    // Deleta o antigo
+    batch.delete(doc(db, `admins/${uid}/customers`, sourceId));
+
+    await batch.commit();
+    await fetchCustomers();
+    return { merged: true, newName: newName.trim() };
   };
 
-  return {
-    customers,
-    loading,
-    fetchCustomers,
-    updateOrMergeCustomer
-  };
+  return { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer };
 };
