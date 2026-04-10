@@ -6,11 +6,11 @@ import { Storefront } from './pages/Storefront';
 import { Login } from './pages/Login';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { Catalog } from './pages/admin/Catalog';
-import { Inventory } from './pages/admin/Inventory'; // <-- IMPORTAMOS AQUI
+import { Inventory } from './pages/admin/Inventory';
+import { Customers } from './pages/admin/Customers'; // <-- IMPORTAMOS AQUI
 
-// Restam só 2 placeholders!
-const Dashboard = () => <div className="text-2xl font-bold">📊 Visão Geral (Próximo Passo)</div>;
-const Customers = () => <div className="text-2xl font-bold">👥 Gestão de Clientes e MLM (Próximo Passo)</div>;
+// Resta SÓ O DASHBOARD PRINCIPAL!
+const Dashboard = () => <div className="text-2xl font-bold">📊 Visão Geral (Próximo e Último Passo)</div>;
 
 function App() {
   return (
@@ -26,11 +26,10 @@ function App() {
               <AdminLayout>
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
-                  
-                  {/* SUBSTITUÍMOS O INVENTORY AQUI */}
                   <Route path="/inventory" element={<Inventory />} />
-                  
                   <Route path="/catalog" element={<Catalog />} />
+                  
+                  {/* SUBSTITUÍMOS O CUSTOMERS AQUI */}
                   <Route path="/customers" element={<Customers />} />
                 </Routes>
               </AdminLayout>
