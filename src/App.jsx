@@ -1,13 +1,12 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { Storefront } from './pages/Storefront'; // <-- IMPORTAMOS AQUI
 
-// --- PLACEHOLDERS DAS PÁGINAS (Serão substituídos nas Fases 4 e 5) ---
-// Fase 4: Storefront
-const StoreFront = () => <div className="p-10 text-center text-2xl font-bold">🛒 Loja Pública (Em construção)</div>;
+// Placeholder do Login
 const Login = () => <div className="p-10 text-center text-2xl font-bold">🔒 Tela de Login (Em construção)</div>;
 
-// Fase 5: Admin
+// Placeholders do Admin (Fase 5)
 const AdminLayout = ({ children }) => <div className="flex bg-gray-100 min-h-screen"><aside className="w-64 bg-white shadow-md p-4">Menu Admin</aside><main className="flex-1 p-8">{children}</main></div>;
 const Dashboard = () => <div>📊 Dashboard / Métricas</div>;
 const Inventory = () => <div>📦 Estoque e Simulador</div>;
@@ -19,7 +18,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* ROTAS PÚBLICAS (Cliente Final) */}
-        <Route path="/" element={<StoreFront />} />
+        <Route path="/" element={<Storefront />} />
         <Route path="/login" element={<Login />} />
 
         {/* ROTAS PRIVADAS (Painel Admin) */}
