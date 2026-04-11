@@ -8,22 +8,23 @@ import { AdminLayout } from './components/admin/AdminLayout';
 import { Catalog } from './pages/admin/Catalog';
 import { Inventory } from './pages/admin/Inventory';
 import { Customers } from './pages/admin/Customers';
-import { Dashboard } from './pages/admin/Dashboard'; // <-- IMPORTAMOS O DASHBOARD REAL
+import { Dashboard } from './pages/admin/Dashboard';
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* ROTAS PÚBLICAS */}
         <Route path="/" element={<Storefront />} />
         <Route path="/login" element={<Login />} />
 
+        {/* ROTAS PRIVADAS (Com as chaves certas no element={}) */}
         <Route 
           path="/admin/*" 
-          element(
+          element={
             <ProtectedRoute>
               <AdminLayout>
                 <Routes>
-                  {/* SUBSTITUÍMOS O ÚLTIMO PLACEHOLDER AQUI */}
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/inventory" element={<Inventory />} />
                   <Route path="/catalog" element={<Catalog />} />
@@ -31,8 +32,7 @@ function App() {
                 </Routes>
               </AdminLayout>
             </ProtectedRoute>
-          ) 
-        } 
+          } 
         />
       </Routes>
     </BrowserRouter>
