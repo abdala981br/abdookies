@@ -1,143 +1,115 @@
 import React, { useEffect, useState } from 'react';
-import { Users, UserPlus, Edit, GitMerge, Trash2, Award } from 'lucide-react';
+import { Users, UserPlus, GitMerge, Trash2, Award, Network } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
+// Componente Recursivo da Árvore de Indicações
+const NetworkTree = ({ customerName, customers, level = 0 }) => {
+  const children = customers.filter(c => c.referredBy === customerName);
+  if (children.length === 0) return null;
+  return (
+    <div className={`ml-6 mt-2 border-l-2 border-gray-200 dark:border-gray-700 pl-4 relative`}>
+      {children.map(child => (
+        <div key={child.id} className="mb-2">
+          <div className="flex items-center gap-2">
+            <span className="w-4 h-0.5 bg-gray-200 dark:bg-gray-700 absolute -left-[2px]"></span>
+            <div className="bg-brand/10 text-brand-dark dark:bg-brand/20 dark:text-brand px-3 py-1 rounded-lg text-sm font-bold flex items-center gap-2">
+              <Users size={14}/> {child.name} <span className="font-normal text-xs text-gray-500">({child.purchases} compras)</span>
+            </div>
+          </div>
+          <NetworkTree customerName={child.name} customers={customers} level={level + 1} />
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const Customers = () => {
   const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer } = useCustomers();
   
+  const [activeTab, setActiveTab] = useState('list');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
-  
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
   const handleOpenModal = (customer = null) => {
-    if (customer) {
-      setFormData({ name: customer.name, phone: customer.phone || '', referredBy: customer.referredBy || '' });
-      setEditingCustomer(customer);
-    } else {
-      setFormData({ name: '', phone: '', referredBy: '' });
-      setEditingCustomer(null);
-    }
+    if (customer) { setFormData({ name: customer.name, phone: customer.phone || '', referredBy: customer.referredBy || '' }); setEditingCustomer(customer); } 
+    else { setFormData({ name: '', phone: '', referredBy: '' }); setEditingCustomer(null); }
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    
-    try {
-      if (editingCustomer) {
-        // Tenta fazer o Merge ou Atualização
-        const result = await updateOrMergeCustomer(editingCustomer.id, formData.name);
-        if (result.merged) {
-          alert(`Sucesso! Os dados foram unidos com o perfil existente de "${result.newName}".`);
-        }
-      } else {
-        // Cria novo
-        await addCustomer(formData);
-      }
-      setIsModalOpen(false);
-    } catch (error) {
-      alert("Erro ao processar.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    if (editingCustomer) await updateOrMergeCustomer(editingCustomer.id, formData.name);
+    else await addCustomer(formData);
+    setIsModalOpen(false);
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm("Certeza que deseja excluir este cliente? O histórico de indicações pode ser afetado.")) {
-      await deleteCustomer(id);
-    }
-  };
+  const getReferralsCount = (name) => customers.filter(c => c.referredBy === name).length;
 
-  // Conta quantas pessoas cada cliente indicou
-  const getReferralsCount = (customerName) => {
-    return customers.filter(c => c.referredBy === customerName).length;
-  };
+  // Descobre quem são os "Raízes" (pessoas que não foram indicadas por ninguém)
+  const rootCustomers = customers.filter(c => !c.referredBy || c.referredBy.trim() === '');
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2">
-            <Users /> Clientes & Rede
-          </h1>
-          <p className="text-gray-500 text-sm">Gerencie clientes, compras e o programa Indique e Ganhe.</p>
-        </div>
+        <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><Users /> Clientes & Rede MLM</h1></div>
         <Button onClick={() => handleOpenModal()}><UserPlus size={20} /> Novo Cliente</Button>
       </div>
 
-      {loading ? (
-        <p className="text-gray-500 text-center py-10 animate-pulse">Carregando carteira de clientes...</p>
-      ) : customers.length === 0 ? (
-        <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-xl shadow-sm">
-          <Users size={48} className="mx-auto text-gray-400 mb-4" />
-          <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200">Nenhum cliente ainda</h2>
-        </div>
-      ) : (
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+        <button onClick={() => setActiveTab('list')} className={`px-4 py-2 font-bold ${activeTab === 'list' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Users size={18} className="inline mr-2"/> Lista Completa</button>
+        <button onClick={() => setActiveTab('tree')} className={`px-4 py-2 font-bold ${activeTab === 'tree' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Network size={18} className="inline mr-2"/> Diagrama de Rede</button>
+      </div>
+
+      {loading ? <p>Carregando...</p> : activeTab === 'list' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {customers.map(customer => {
-            const referrals = getReferralsCount(customer.name);
+          {customers.map(c => {
+            const refs = getReferralsCount(c.name);
             return (
-              <Card key={customer.id} className="flex flex-col relative overflow-hidden">
-                {referrals > 0 && (
-                  <div className="absolute top-0 right-0 bg-brand text-brand-dark text-xs font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1">
-                    <Award size={12} /> {referrals} Indicações
-                  </div>
-                )}
-                
+              <Card key={c.id} className="flex flex-col relative overflow-hidden">
+                {refs > 0 && <div className="absolute top-0 right-0 bg-brand text-brand-dark text-xs font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1"><Award size={12} /> {refs} Indicações</div>}
                 <div className="mb-4 pt-2">
-                  <h3 className="font-bold text-lg text-gray-800 dark:text-white">{customer.name}</h3>
-                  <p className="text-sm text-gray-500">{customer.phone || 'Sem telefone'}</p>
-                  {customer.referredBy && (
-                    <p className="text-xs text-blue-500 mt-1 bg-blue-50 dark:bg-blue-900/20 inline-block px-2 py-1 rounded">
-                      Indicado por: {customer.referredBy}
-                    </p>
-                  )}
+                  <h3 className="font-bold text-lg">{c.name}</h3>
+                  {c.referredBy && <p className="text-xs text-blue-500 mt-1 bg-blue-50 px-2 py-1 rounded inline-block">Indicado por: {c.referredBy}</p>}
                 </div>
-                
                 <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-700">
-                  <div className="text-center">
-                    <p className="text-xs text-gray-500">Compras Pagas</p>
-                    <p className="font-black text-gray-800 dark:text-white">{customer.purchases || 0}</p>
-                  </div>
-                  
+                  <div className="text-center"><p className="text-xs text-gray-500">Compras</p><p className="font-black text-lg">{c.purchases || 0}</p></div>
                   <div className="flex gap-2">
-                    <button onClick={() => handleOpenModal(customer)} className="p-2 text-blue-500 hover:text-blue-700 transition bg-blue-50 dark:bg-blue-900/20 rounded-lg" title="Editar / Fazer Merge">
-                      <GitMerge size={18} />
-                    </button>
-                    <button onClick={() => handleDelete(customer.id)} className="p-2 text-red-500 hover:text-red-700 transition bg-red-50 dark:bg-red-900/20 rounded-lg" title="Excluir">
-                      <Trash2 size={18} />
-                    </button>
+                    <button onClick={() => handleOpenModal(c)} className="p-2 text-blue-500 bg-blue-50 rounded-lg"><GitMerge size={18} /></button>
+                    <button onClick={() => { if(window.confirm("Excluir?")) deleteCustomer(c.id); }} className="p-2 text-red-500 bg-red-50 rounded-lg"><Trash2 size={18} /></button>
                   </div>
                 </div>
               </Card>
             );
           })}
         </div>
+      ) : (
+        <Card className="p-8 overflow-x-auto">
+          <h2 className="text-lg font-bold mb-6">Árvore de Indicações</h2>
+          {rootCustomers.map(root => {
+            if (getReferralsCount(root.name) === 0) return null; // Esconde roots sem filhos da visão da árvore
+            return (
+              <div key={root.id} className="mb-8">
+                <div className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold inline-flex items-center gap-2">
+                  <Users size={16}/> {root.name} <span className="font-normal text-xs text-gray-400">({root.purchases} compras)</span>
+                </div>
+                <NetworkTree customerName={root.name} customers={customers} />
+              </div>
+            );
+          })}
+        </Card>
       )}
 
-      {/* MODAL CLIENTE */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingCustomer ? "Editar Perfil (Auto-Merge)" : "Novo Cliente"}>
-        <div className="mb-4 text-sm text-gray-500 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg flex items-start gap-2">
-          <GitMerge className="shrink-0 text-brand mt-0.5" size={16} />
-          <p><strong>Auto-Merge:</strong> Se você alterar o nome deste cliente para um nome que já existe no sistema, eles serão fundidos em um só!</p>
-        </div>
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Editar Cliente / Fazer Merge">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome Completo" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-          <Input label="Telefone (WhatsApp)" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
-          <Input label="Quem o indicou? (Nome exato)" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} />
-          
-          <Button type="submit" className="mt-4" disabled={isSubmitting}>
-            {isSubmitting ? 'Processando...' : 'Salvar Cliente'}
-          </Button>
+          <Button type="submit" className="mt-4">Salvar</Button>
         </form>
       </Modal>
     </div>
