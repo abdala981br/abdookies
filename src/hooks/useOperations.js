@@ -7,8 +7,9 @@ export const useOperations = () => {
   const [salesHistory, setSalesHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const getAdminUid = () => auth.currentUser?.uid;
+  const getAdminUid = () => "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
+  
   // Busca pedidos pendentes (Reservations)
   const fetchPendingOrders = useCallback(async () => {
     const uid = getAdminUid();
