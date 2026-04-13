@@ -6,7 +6,8 @@ import {
   Package, 
   Users, 
   LogOut,
-  ShoppingBag
+  ShoppingBag,
+  Lightbulb
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
