@@ -7,17 +7,16 @@ export const useOperations = () => {
   const [salesHistory, setSalesHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const getAdminUid = () => "t10jLgBCkvTn2AtimF3hEWc5lLw1";
-  
+  // A CHAVE ESTÁ AQUI, FIXA E DIRETA:
+  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchPendingOrders = useCallback(async () => {
-    const uid = getAdminUid();
-    if (!uid) return;
+    if (!adminUid) return;
     setLoading(true);
     try {
       // Puxa tanto online_orders pendentes quanto reservations
-      const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", uid));
-      const qManual = query(collection(db, `admins/${uid}/reservations`), where("status", "==", "pending"));
+      const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", adminUid));
+      const qManual = query(collection(db, `admins/${adminUid}/reservations`), where("status", "==", "pending"));
       
       const snapOnline = await getDocs(qOnline);
       const snapManual = await getDocs(qManual);
@@ -36,19 +35,17 @@ export const useOperations = () => {
   }, []);
 
   const fetchSalesHistory = useCallback(async () => {
-    const uid = getAdminUid();
-    if (!uid) return;
+    if (!adminUid) return;
     try {
-      const snapshot = await getDocs(collection(db, `admins/${uid}/sales`));
+      const snapshot = await getDocs(collection(db, `admins/${adminUid}/sales`));
       setSalesHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     } catch (error) {}
   }, []);
 
   const registerSale = async (saleData) => {
-    const uid = getAdminUid();
-    if (!uid) return false;
+    if (!adminUid) return false;
     try {
-      await addDoc(collection(db, `admins/${uid}/sales`), {
+      await addDoc(collection(db, `admins/${adminUid}/sales`), {
         ...saleData, createdAt: serverTimestamp()
       });
       return true;
@@ -56,13 +53,12 @@ export const useOperations = () => {
   };
 
   const completeOrder = async (order) => {
-    const uid = getAdminUid();
-    if (!uid) return;
+    if (!adminUid) return;
     try {
       if (order.source === 'online') {
         await updateDoc(doc(db, "online_orders", order.id), { status: "concluded" });
       } else {
-        await updateDoc(doc(db, `admins/${uid}/reservations`, order.id), { status: "concluded" });
+        await updateDoc(doc(db, `admins/${adminUid}/reservations`, order.id), { status: "concluded" });
       }
       
       await registerSale({
