@@ -25,6 +25,7 @@ export const AdminLayout = ({ children }) => {
     { path: '/admin/catalog', label: 'Catálogo & Loja', icon: Store },
     { path: '/admin/inventory', label: 'Estoque & Produção', icon: Package },
     { path: '/admin/customers', label: 'Clientes & Rede', icon: Users },
+    { path: '/admin/ideas', label: 'Ideias & Feedbacks', icon: Lightbulb },
   ];
 
   return (
