@@ -9,6 +9,8 @@ import { Catalog } from './pages/admin/Catalog';
 import { Inventory } from './pages/admin/Inventory';
 import { Customers } from './pages/admin/Customers';
 import { Dashboard } from './pages/admin/Dashboard';
+import { Operations } from './pages/admin/Operations';
+
 
 function App() {
   return (
@@ -17,6 +19,7 @@ function App() {
         {/* ROTAS PÚBLICAS */}
         <Route path="/" element={<Storefront />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/operations" element={<Operations />} />
 
         {/* ROTAS PRIVADAS (Com as chaves certas no element={}) */}
         <Route 
