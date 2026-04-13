@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Store, ShoppingCart, Clock, CheckCircle, Plus, Trash2, Search, FileText } from 'lucide-react';
+import { Store, ShoppingCart, Clock, CheckCircle, Plus, Trash2, Search, FileText, Package } from 'lucide-react';
 import { useOperations } from '../../hooks/useOperations';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useCustomers } from '../../hooks/useCustomers';
