@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Users, UserPlus, GitMerge, Trash2, Award, Network } from 'lucide-react';
+import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
-// Componente Recursivo da Árvore de Indicações
 const NetworkTree = ({ customerName, customers, level = 0 }) => {
   const children = customers.filter(c => c.referredBy === customerName);
   if (children.length === 0) return null;
@@ -34,6 +33,9 @@ export const Customers = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '' });
+  
+  // SISTEMA DE ORDENAÇÃO
+  const [sortType, setSortType] = useState('name_asc'); // name_asc, name_desc, purchases_desc, referrals_desc
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
@@ -51,9 +53,16 @@ export const Customers = () => {
   };
 
   const getReferralsCount = (name) => customers.filter(c => c.referredBy === name).length;
-
-  // Descobre quem são os "Raízes" (pessoas que não foram indicadas por ninguém)
   const rootCustomers = customers.filter(c => !c.referredBy || c.referredBy.trim() === '');
+
+  // LÓGICA DE ORDENAÇÃO MATEMÁTICA
+  const sortedCustomers = [...customers].sort((a, b) => {
+    if (sortType === 'name_asc') return a.name.localeCompare(b.name);
+    if (sortType === 'name_desc') return b.name.localeCompare(a.name);
+    if (sortType === 'purchases_desc') return (b.purchases || 0) - (a.purchases || 0);
+    if (sortType === 'referrals_desc') return getReferralsCount(b.name) - getReferralsCount(a.name);
+    return 0;
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -68,37 +77,47 @@ export const Customers = () => {
       </div>
 
       {loading ? <p>Carregando...</p> : activeTab === 'list' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {customers.map(c => {
-            const refs = getReferralsCount(c.name);
-            return (
-              <Card key={c.id} className="flex flex-col relative overflow-hidden">
-                {refs > 0 && <div className="absolute top-0 right-0 bg-brand text-brand-dark text-xs font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1"><Award size={12} /> {refs} Indicações</div>}
-                <div className="mb-4 pt-2">
-                  <h3 className="font-bold text-lg">{c.name}</h3>
-                  {c.referredBy && <p className="text-xs text-blue-500 mt-1 bg-blue-50 px-2 py-1 rounded inline-block">Indicado por: {c.referredBy}</p>}
-                </div>
-                <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-700">
-                  <div className="text-center"><p className="text-xs text-gray-500">Compras</p><p className="font-black text-lg">{c.purchases || 0}</p></div>
-                  <div className="flex gap-2">
-                    <button onClick={() => handleOpenModal(c)} className="p-2 text-blue-500 bg-blue-50 rounded-lg"><GitMerge size={18} /></button>
-                    <button onClick={() => { if(window.confirm("Excluir?")) deleteCustomer(c.id); }} className="p-2 text-red-500 bg-red-50 rounded-lg"><Trash2 size={18} /></button>
+        <div className="flex flex-col gap-4">
+          
+          {/* BARRA DE FILTROS */}
+          <div className="flex flex-wrap items-center gap-2 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
+            <span className="text-sm font-bold text-gray-600 dark:text-gray-400 mr-2">Ordenar por:</span>
+            <button onClick={() => setSortType('name_asc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_asc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowDownAZ size={16}/> A-Z</button>
+            <button onClick={() => setSortType('name_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowUpAZ size={16}/> Z-A</button>
+            <button onClick={() => setSortType('purchases_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'purchases_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ShoppingCart size={16}/> + Compras</button>
+            <button onClick={() => setSortType('referrals_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'referrals_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><Activity size={16}/> + Indicações</button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {sortedCustomers.map(c => {
+              const refs = getReferralsCount(c.name);
+              return (
+                <Card key={c.id} className="flex flex-col relative overflow-hidden">
+                  {refs > 0 && <div className="absolute top-0 right-0 bg-brand text-brand-dark text-xs font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1"><Award size={12} /> {refs} Indicações</div>}
+                  <div className="mb-4 pt-2">
+                    <h3 className="font-bold text-lg text-gray-800 dark:text-white">{c.name}</h3>
+                    {c.referredBy && <p className="text-xs text-blue-500 mt-1 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded inline-block">Indicado por: {c.referredBy}</p>}
                   </div>
-                </div>
-              </Card>
-            );
-          })}
+                  <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-700">
+                    <div className="text-center"><p className="text-xs text-gray-500">Compras</p><p className="font-black text-lg text-gray-800 dark:text-white">{c.purchases || 0}</p></div>
+                    <div className="flex gap-2">
+                      <button onClick={() => handleOpenModal(c)} className="p-2 text-blue-500 bg-blue-50 dark:bg-blue-900/20 rounded-lg"><GitMerge size={18} /></button>
+                      <button onClick={() => { if(window.confirm("Excluir?")) deleteCustomer(c.id); }} className="p-2 text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg"><Trash2 size={18} /></button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <Card className="p-8 overflow-x-auto">
-          <h2 className="text-lg font-bold mb-6">Árvore de Indicações</h2>
+          <h2 className="text-lg font-bold mb-6 text-gray-800 dark:text-white">Árvore de Indicações</h2>
           {rootCustomers.map(root => {
-            if (getReferralsCount(root.name) === 0) return null; // Esconde roots sem filhos da visão da árvore
+            if (getReferralsCount(root.name) === 0) return null; 
             return (
               <div key={root.id} className="mb-8">
-                <div className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold inline-flex items-center gap-2">
-                  <Users size={16}/> {root.name} <span className="font-normal text-xs text-gray-400">({root.purchases} compras)</span>
-                </div>
+                <div className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold inline-flex items-center gap-2"><Users size={16}/> {root.name} <span className="font-normal text-xs text-gray-400">({root.purchases} compras)</span></div>
                 <NetworkTree customerName={root.name} customers={customers} />
               </div>
             );
