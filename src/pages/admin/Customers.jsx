@@ -16,7 +16,7 @@ const NetworkTree = ({ customerName, customers, level = 0 }) => {
           <div className="flex items-center gap-2">
             <span className="w-4 h-0.5 bg-gray-200 dark:bg-gray-700 absolute -left-[2px]"></span>
             <div className="bg-brand/10 text-brand-dark dark:bg-brand/20 dark:text-brand px-3 py-1 rounded-lg text-sm font-bold flex items-center gap-2">
-              <Users size={14}/> {child.name} <span className="font-normal text-xs text-gray-500">({child.purchases} compras)</span>
+              <Users size={14}/> {child.name || 'Anônimo'} <span className="font-normal text-xs text-gray-500">({child.purchases || 0} compras)</span>
             </div>
           </div>
           <NetworkTree customerName={child.name} customers={customers} level={level + 1} />
@@ -33,14 +33,12 @@ export const Customers = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '' });
-  
-  // SISTEMA DE ORDENAÇÃO
-  const [sortType, setSortType] = useState('name_asc'); // name_asc, name_desc, purchases_desc, referrals_desc
+  const [sortType, setSortType] = useState('name_asc');
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
   const handleOpenModal = (customer = null) => {
-    if (customer) { setFormData({ name: customer.name, phone: customer.phone || '', referredBy: customer.referredBy || '' }); setEditingCustomer(customer); } 
+    if (customer) { setFormData({ name: customer.name || '', phone: customer.phone || '', referredBy: customer.referredBy || '' }); setEditingCustomer(customer); } 
     else { setFormData({ name: '', phone: '', referredBy: '' }); setEditingCustomer(null); }
     setIsModalOpen(true);
   };
@@ -52,17 +50,23 @@ export const Customers = () => {
     setIsModalOpen(false);
   };
 
-  const getReferralsCount = (name) => customers.filter(c => c.referredBy === name).length;
-  const rootCustomers = customers.filter(c => !c.referredBy || c.referredBy.trim() === '');
+  const getReferralsCount = (name) => {
+    if(!name) return 0;
+    return customers.filter(c => c.referredBy === name).length;
+  };
 
-  // LÓGICA DE ORDENAÇÃO MATEMÁTICA
+  // Trava de segurança para ordenação
   const sortedCustomers = [...customers].sort((a, b) => {
-    if (sortType === 'name_asc') return a.name.localeCompare(b.name);
-    if (sortType === 'name_desc') return b.name.localeCompare(a.name);
+    const nameA = a.name || '';
+    const nameB = b.name || '';
+    if (sortType === 'name_asc') return nameA.localeCompare(nameB);
+    if (sortType === 'name_desc') return nameB.localeCompare(nameA);
     if (sortType === 'purchases_desc') return (b.purchases || 0) - (a.purchases || 0);
-    if (sortType === 'referrals_desc') return getReferralsCount(b.name) - getReferralsCount(a.name);
+    if (sortType === 'referrals_desc') return getReferralsCount(nameB) - getReferralsCount(nameA);
     return 0;
   });
+
+  const rootCustomers = sortedCustomers.filter(c => !c.referredBy || c.referredBy.trim() === '');
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,8 +82,6 @@ export const Customers = () => {
 
       {loading ? <p>Carregando...</p> : activeTab === 'list' ? (
         <div className="flex flex-col gap-4">
-          
-          {/* BARRA DE FILTROS */}
           <div className="flex flex-wrap items-center gap-2 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
             <span className="text-sm font-bold text-gray-600 dark:text-gray-400 mr-2">Ordenar por:</span>
             <button onClick={() => setSortType('name_asc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_asc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowDownAZ size={16}/> A-Z</button>
@@ -95,7 +97,7 @@ export const Customers = () => {
                 <Card key={c.id} className="flex flex-col relative overflow-hidden">
                   {refs > 0 && <div className="absolute top-0 right-0 bg-brand text-brand-dark text-xs font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1"><Award size={12} /> {refs} Indicações</div>}
                   <div className="mb-4 pt-2">
-                    <h3 className="font-bold text-lg text-gray-800 dark:text-white">{c.name}</h3>
+                    <h3 className="font-bold text-lg text-gray-800 dark:text-white">{c.name || 'Anônimo'}</h3>
                     {c.referredBy && <p className="text-xs text-blue-500 mt-1 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded inline-block">Indicado por: {c.referredBy}</p>}
                   </div>
                   <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-700">
@@ -117,7 +119,7 @@ export const Customers = () => {
             if (getReferralsCount(root.name) === 0) return null; 
             return (
               <div key={root.id} className="mb-8">
-                <div className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold inline-flex items-center gap-2"><Users size={16}/> {root.name} <span className="font-normal text-xs text-gray-400">({root.purchases} compras)</span></div>
+                <div className="bg-gray-800 text-white px-4 py-2 rounded-lg font-bold inline-flex items-center gap-2"><Users size={16}/> {root.name || 'Anônimo'} <span className="font-normal text-xs text-gray-400">({root.purchases || 0} compras)</span></div>
                 <NetworkTree customerName={root.name} customers={customers} />
               </div>
             );
