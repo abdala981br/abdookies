@@ -12,13 +12,6 @@ import { Dashboard } from './pages/admin/Dashboard';
 import { Operations } from './pages/admin/Operations';
 import { Ideas } from './pages/admin/Ideas';
 
-
-window.addEventListener('unhandledrejection', (event) => {
-  if (event.reason?.message?.includes('Could not establish connection')) {
-    event.preventDefault();
-  }
-});
-
 function App() {
   return (
     <BrowserRouter>
