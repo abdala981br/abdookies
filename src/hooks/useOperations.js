@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
-import { db, auth } from '../services/firebase';
+import { db } from '../services/firebase';
 
 export const useOperations = () => {
   const [pendingOrders, setPendingOrders] = useState([]);
@@ -8,17 +8,26 @@ export const useOperations = () => {
   const [loading, setLoading] = useState(false);
 
   const getAdminUid = () => "t10jLgBCkvTn2AtimF3hEWc5lLw1";
-
   
-  // Busca pedidos pendentes (Reservations)
+
   const fetchPendingOrders = useCallback(async () => {
     const uid = getAdminUid();
     if (!uid) return;
     setLoading(true);
     try {
-      const q = query(collection(db, `admins/${uid}/reservations`), where("status", "==", "pending"));
-      const snapshot = await getDocs(q);
-      setPendingOrders(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      // Puxa tanto online_orders pendentes quanto reservations
+      const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", uid));
+      const qManual = query(collection(db, `admins/${uid}/reservations`), where("status", "==", "pending"));
+      
+      const snapOnline = await getDocs(qOnline);
+      const snapManual = await getDocs(qManual);
+      
+      const allOrders = [
+        ...snapOnline.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'online' })),
+        ...snapManual.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'manual' }))
+      ];
+      
+      setPendingOrders(allOrders);
     } catch (error) {
       console.error("Erro ao buscar pendentes:", error);
     } finally {
@@ -26,53 +35,42 @@ export const useOperations = () => {
     }
   }, []);
 
-  // Busca histórico de vendas
   const fetchSalesHistory = useCallback(async () => {
     const uid = getAdminUid();
     if (!uid) return;
     try {
       const snapshot = await getDocs(collection(db, `admins/${uid}/sales`));
       setSalesHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    } catch (error) {
-      console.error("Erro ao buscar histórico:", error);
-    }
+    } catch (error) {}
   }, []);
 
-  // PDV: Registrar Nova Venda Direta
   const registerSale = async (saleData) => {
     const uid = getAdminUid();
-    if (!uid) return;
+    if (!uid) return false;
     try {
-      // 1. Salva na coleção de Vendas
       await addDoc(collection(db, `admins/${uid}/sales`), {
-        ...saleData,
-        date: new Date().toISOString(),
-        createdAt: serverTimestamp()
+        ...saleData, createdAt: serverTimestamp()
       });
-
-      // 2. Opcional: Se tiver cliente vinculado, a gente pode somar +1 lá no perfil dele depois.
-      await fetchSalesHistory();
       return true;
-    } catch (error) {
-      console.error("Erro no PDV:", error);
-      return false;
-    }
+    } catch (error) { return false; }
   };
 
-  // Concluir um pedido pendente (move para sales)
   const completeOrder = async (order) => {
     const uid = getAdminUid();
     if (!uid) return;
     try {
-      // Muda o status para concluded
-      await updateDoc(doc(db, `admins/${uid}/reservations`, order.id), { status: "concluded" });
+      if (order.source === 'online') {
+        await updateDoc(doc(db, "online_orders", order.id), { status: "concluded" });
+      } else {
+        await updateDoc(doc(db, `admins/${uid}/reservations`, order.id), { status: "concluded" });
+      }
       
-      // Registra como venda oficial
       await registerSale({
-        customerName: order.customerName,
+        customerName: order.customerInfo?.name || order.customerName,
         total: order.total,
         items: order.items,
-        type: 'online_order'
+        type: order.source === 'online' ? 'site_order' : 'manual_order',
+        date: new Date().toISOString()
       });
       
       await fetchPendingOrders();
