@@ -5,7 +5,8 @@ import {
   Store, 
   Package, 
   Users, 
-  LogOut 
+  LogOut,
+  ShoppingBag
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
