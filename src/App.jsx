@@ -16,12 +16,9 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* ROTAS PÚBLICAS */}
         <Route path="/" element={<Storefront />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/operations" element={<Operations />} />
 
-        {/* ROTAS PRIVADAS (Com as chaves certas no element={}) */}
         <Route 
           path="/admin/*" 
           element={
@@ -29,10 +26,11 @@ function App() {
               <AdminLayout>
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
-                  <Route path="/inventory" element={<Inventory />} />
-                  <Route path="/catalog" element={<Catalog />} />
-                  <Route path="/customers" element={<Customers />} />
-                  <Route path="/ideas" element={<Ideas />} />
+                  <Route path="operations" element={<Operations />} />
+                  <Route path="inventory" element={<Inventory />} />
+                  <Route path="catalog" element={<Catalog />} />
+                  <Route path="customers" element={<Customers />} />
+                  <Route path="ideas" element={<Ideas />} />
                 </Routes>
               </AdminLayout>
             </ProtectedRoute>
