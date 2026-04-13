@@ -9,40 +9,55 @@ export const useCatalog = () => {
   // SEU UID AQUI:
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; 
 
-  // 1. Buscar Produtos
   const fetchProducts = useCallback(async () => {
     if (!adminUid) return;
     setLoading(true);
     try {
       const snapshot = await getDocs(collection(db, `admins/${adminUid}/products`));
       setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    } catch (error) {
-      console.error("Erro ao buscar produtos:", error);
-    } finally {
-      setLoading(false);
-    }
+    } catch (error) { console.error(error); } 
+    finally { setLoading(false); }
   }, []);
 
-  // 2. Adicionar Produto
   const addProduct = async (productData) => {
     if (!adminUid) return;
-    await addDoc(collection(db, `admins/${adminUid}/products`), productData);
+    // Todo produto novo começa com 0 estoque
+    await addDoc(collection(db, `admins/${adminUid}/products`), { ...productData, stock: 0, nextBatchDate: '' });
     await fetchProducts();
   };
 
-  // 3. Atualizar Produto
   const updateProduct = async (productId, updatedData) => {
     if (!adminUid) return;
     await updateDoc(doc(db, `admins/${adminUid}/products`, productId), updatedData);
     await fetchProducts();
   };
 
-  // 4. Deletar Produto
   const deleteProduct = async (productId) => {
     if (!adminUid) return;
     await deleteDoc(doc(db, `admins/${adminUid}/products`, productId));
     await fetchProducts();
   };
 
-  return { products, loading, fetchProducts, addProduct, updateProduct, deleteProduct };
+  // NOVA FUNÇÃO: Atualizar Estoque em Massa (Vindo da Calculadora)
+  const batchUpdateStock = async (updates) => {
+    if (!adminUid) return;
+    try {
+      const promises = updates.map(upd => {
+        const prodRef = doc(db, `admins/${adminUid}/products`, upd.productId);
+        // Atualiza a quantidade e a data disponível
+        return updateDoc(prodRef, { 
+          stock: upd.newStock, 
+          nextBatchDate: upd.date 
+        });
+      });
+      await Promise.all(promises);
+      await fetchProducts();
+      return true;
+    } catch (error) {
+      console.error("Erro ao lançar fornada:", error);
+      return false;
+    }
+  };
+
+  return { products, loading, fetchProducts, addProduct, updateProduct, deleteProduct, batchUpdateStock };
 };
