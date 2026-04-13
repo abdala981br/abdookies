@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PackageSearch, Plus, Edit, Trash2, Calculator, ShoppingCart } from 'lucide-react';
+import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple } from 'lucide-react';
 import { useInventory } from '../../hooks/useInventory';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -7,57 +7,62 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
 export const Inventory = () => {
-  const { 
-    ingredients, loading, fetchInventory, addIngredient, updateIngredient, 
-    deleteIngredient, calculateBaseRecipeCost, simulateProduction 
-  } = useInventory();
+  const { ingredients, baseRecipes, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost } = useInventory();
   
+  const [activeTab, setActiveTab] = useState('ingredients');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
   
-  // Estados do Simulador
-  const [batches, setBatches] = useState(1);
-  const [applyWaste, setApplyWaste] = useState(true);
+  // Estado para Ingredientes
+  const [ingForm, setIngForm] = useState({ name: '', packagePrice: '', packageSize: '', currentStock: '', hasWaste: false });
   
-  const [formData, setFormData] = useState({
-    name: '', packagePrice: '', packageSize: '', usagePerRecipe: '', currentStock: ''
-  });
+  // Estado para Receitas Base
+  const [recipeForm, setRecipeForm] = useState({ name: '', yieldAmount: '', ingredients: [] });
 
   useEffect(() => { fetchInventory(); }, [fetchInventory]);
 
-  const handleOpenModal = (ing = null) => {
-    if (ing) {
-      setFormData({ ...ing });
-      setEditingId(ing.id);
+  const openModal = (item = null) => {
+    if (activeTab === 'ingredients') {
+      setIngForm(item ? { ...item } : { name: '', packagePrice: '', packageSize: '', currentStock: '', hasWaste: false });
     } else {
-      setFormData({ name: '', packagePrice: '', packageSize: '', usagePerRecipe: '', currentStock: '' });
-      setEditingId(null);
+      setRecipeForm(item ? { ...item } : { name: '', yieldAmount: '', ingredients: [] });
     }
+    setEditingItem(item);
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const dataToSave = {
-      name: formData.name,
-      packagePrice: Number(String(formData.packagePrice).replace(',', '.')),
-      packageSize: Number(formData.packageSize),
-      usagePerRecipe: Number(formData.usagePerRecipe),
-      currentStock: Number(formData.currentStock)
-    };
-    
-    if (editingId) await updateIngredient(editingId, dataToSave);
-    else await addIngredient(dataToSave);
-    
+    if (activeTab === 'ingredients') {
+      const data = {
+        name: ingForm.name,
+        packagePrice: Number(String(ingForm.packagePrice).replace(',', '.')),
+        packageSize: Number(ingForm.packageSize),
+        currentStock: Number(ingForm.currentStock),
+        hasWaste: ingForm.hasWaste
+      };
+      await saveIngredient(editingItem?.id, data);
+    } else {
+      const data = {
+        name: recipeForm.name,
+        yieldAmount: Number(recipeForm.yieldAmount), // Rendimento em gramas
+        ingredients: recipeForm.ingredients // Array de {ingredientId, amount}
+      };
+      await saveBaseRecipe(editingItem?.id, data);
+    }
     setIsModalOpen(false);
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm("Excluir este ingrediente?")) await deleteIngredient(id);
+  // Funções para montar a Receita
+  const addIngredientToRecipe = (ingredientId) => {
+    if (!ingredientId || recipeForm.ingredients.find(i => i.ingredientId === ingredientId)) return;
+    setRecipeForm({ ...recipeForm, ingredients: [...recipeForm.ingredients, { ingredientId, amount: 0 }] });
   };
 
-  const { shoppingList, totalMarketCost } = simulateProduction(batches);
-  const recipeCost = calculateBaseRecipeCost(applyWaste);
+  const updateRecipeIngredientAmount = (id, amount) => {
+    const updated = recipeForm.ingredients.map(i => i.ingredientId === id ? { ...i, amount: Number(amount) } : i);
+    setRecipeForm({ ...recipeForm, ingredients: updated });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,98 +71,107 @@ export const Inventory = () => {
           <h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2">
             <PackageSearch /> Estoque & Produção
           </h1>
-          <p className="text-gray-500 text-sm">Gerencie insumos e simule custos.</p>
+          <p className="text-gray-500 text-sm">Gerencie insumos e cadastre as receitas brutas (Massas).</p>
         </div>
-        <Button onClick={() => handleOpenModal()}><Plus size={20} /> Novo Insumo</Button>
+        <Button onClick={() => openModal()}><Plus size={20} /> {activeTab === 'ingredients' ? 'Novo Insumo' : 'Nova Receita'}</Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* COLUNA ESQUERDA: LISTA DE INGREDIENTES */}
-        <div className="lg:col-span-2 flex flex-col gap-4">
-          <h2 className="text-lg font-bold text-gray-700 dark:text-gray-300">Meus Ingredientes</h2>
-          {loading ? <p>Carregando...</p> : ingredients.map(ing => (
-            <Card key={ing.id} className="flex justify-between items-center p-4">
-              <div>
-                <h3 className="font-bold text-gray-800 dark:text-white">{ing.name}</h3>
-                <p className="text-xs text-gray-500">
-                  Pacote: {ing.packageSize}g por R$ {Number(ing.packagePrice).toFixed(2)} | Uso: {ing.usagePerRecipe}g/receita
-                </p>
-              </div>
-              <div className="flex items-center gap-6">
-                <div className="text-right">
-                  <p className="text-xs text-gray-500">Estoque Atual</p>
-                  <p className={`font-black ${ing.currentStock < ing.usagePerRecipe ? 'text-red-500' : 'text-green-500'}`}>
-                    {ing.currentStock}g
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={() => handleOpenModal(ing)} className="text-blue-500 hover:text-blue-700"><Edit size={18} /></button>
-                  <button onClick={() => handleDelete(ing.id)} className="text-red-500 hover:text-red-700"><Trash2 size={18} /></button>
-                </div>
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+        <button onClick={() => setActiveTab('ingredients')} className={`px-4 py-2 font-bold flex items-center gap-2 ${activeTab === 'ingredients' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}>
+          <Apple size={18} /> Insumos / Ingredientes
+        </button>
+        <button onClick={() => setActiveTab('recipes')} className={`px-4 py-2 font-bold flex items-center gap-2 ${activeTab === 'recipes' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}>
+          <Beaker size={18} /> Receitas Mães (Massas)
+        </button>
+      </div>
+
+      {loading ? <p>Carregando...</p> : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          
+          {/* ABA 1: INGREDIENTES */}
+          {activeTab === 'ingredients' && ingredients.map(ing => (
+            <Card key={ing.id} className="relative">
+              {ing.hasWaste && <span className="absolute top-2 right-2 bg-red-100 text-red-600 text-[10px] px-2 py-1 rounded font-bold">2% Desperdício</span>}
+              <h3 className="font-bold text-lg mb-2">{ing.name}</h3>
+              <p className="text-sm text-gray-500">Pacote: {ing.packageSize}g (R$ {Number(ing.packagePrice).toFixed(2)})</p>
+              <p className="text-sm font-bold mt-2">Estoque: {ing.currentStock}g</p>
+              <div className="flex gap-2 mt-4">
+                <button onClick={() => openModal(ing)} className="text-blue-500"><Edit size={18}/></button>
+                <button onClick={() => deleteIngredient(ing.id)} className="text-red-500"><Trash2 size={18}/></button>
               </div>
             </Card>
           ))}
-        </div>
 
-        {/* COLUNA DIREITA: SIMULADOR E CUSTOS */}
-        <div className="flex flex-col gap-6">
-          <Card className="bg-brand/10 border-brand/20">
-            <h2 className="text-lg font-bold text-brand-dark flex items-center gap-2 mb-4">
-              <Calculator size={20} /> Custo da Receita Base
-            </h2>
-            <div className="text-3xl font-black text-gray-800 dark:text-white mb-2">
-              R$ {recipeCost.toFixed(2)}
-            </div>
-            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 cursor-pointer">
-              <input type="checkbox" checked={applyWaste} onChange={e => setApplyWaste(e.target.checked)} className="rounded text-brand" />
-              Aplicar 2% de taxa de desperdício
-            </label>
-          </Card>
-
-          <Card>
-            <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
-              <ShoppingCart size={20} /> Simulador de Compras
-            </h2>
-            <div className="flex flex-col gap-4">
-              <Input type="number" label="Quantas receitas vai produzir?" value={batches} onChange={e => setBatches(Number(e.target.value) || 0)} min="1" />
-              
-              {shoppingList.length > 0 ? (
-                <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg mt-2">
-                  <h3 className="font-bold text-red-700 dark:text-red-400 mb-2">Falta no estoque:</h3>
-                  <ul className="text-sm text-red-600 dark:text-red-300 space-y-1 mb-4">
-                    {shoppingList.map((item, i) => (
-                      <li key={i}>• Comprar {item.packagesToBuy}x {item.name}</li>
-                    ))}
-                  </ul>
-                  <div className="border-t border-red-200 dark:border-red-800 pt-2 flex justify-between font-bold text-red-700 dark:text-red-400">
-                    <span>Custo no Mercado:</span>
-                    <span>R$ {totalMarketCost.toFixed(2)}</span>
-                  </div>
+          {/* ABA 2: RECEITAS BASE */}
+          {activeTab === 'recipes' && baseRecipes.map(rec => {
+            const cost = calculateRecipeCost(rec.ingredients);
+            const costPerGram = cost / rec.yieldAmount;
+            return (
+              <Card key={rec.id} className="border-l-4 border-blue-500">
+                <h3 className="font-bold text-lg mb-2">{rec.name}</h3>
+                <p className="text-sm text-gray-500">Rendimento Total: {rec.yieldAmount}g</p>
+                <p className="text-sm font-bold text-brand-dark mt-2">Custo Total: R$ {cost.toFixed(2)}</p>
+                <p className="text-xs text-gray-400">R$ {costPerGram.toFixed(3)} por grama</p>
+                <div className="flex gap-2 mt-4 border-t pt-2">
+                  <button onClick={() => openModal(rec)} className="text-blue-500"><Edit size={18}/></button>
                 </div>
-              ) : (
-                <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg mt-2 text-green-700 dark:text-green-400 text-sm font-bold text-center">
-                  Estoque suficiente para produzir! ✅
-                </div>
-              )}
-            </div>
-          </Card>
+              </Card>
+            )
+          })}
         </div>
-      </div>
+      )}
 
-      {/* MODAL DE INGREDIENTE */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Editar Insumo" : "Novo Insumo"}>
+      {/* MODAIS */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={activeTab === 'ingredients' ? 'Ingrediente' : 'Receita Base'}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Input required label="Nome do Ingrediente" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Ex: Manteiga Integral" />
-          <div className="grid grid-cols-2 gap-4">
-            <Input required type="text" label="Preço do Pacote (R$)" value={formData.packagePrice} onChange={e => setFormData({...formData, packagePrice: e.target.value})} placeholder="Ex: 12,50" />
-            <Input required type="number" label="Tamanho do Pacote (g ou ml)" value={formData.packageSize} onChange={e => setFormData({...formData, packageSize: e.target.value})} placeholder="Ex: 200" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Input required type="number" label="Uso por Receita (g ou ml)" value={formData.usagePerRecipe} onChange={e => setFormData({...formData, usagePerRecipe: e.target.value})} placeholder="Ex: 50" />
-            <Input required type="number" label="Estoque Atual (g ou ml)" value={formData.currentStock} onChange={e => setFormData({...formData, currentStock: e.target.value})} placeholder="Ex: 1000" />
-          </div>
-          <Button type="submit" className="mt-4">Salvar Ingrediente</Button>
+          
+          {/* Form de Ingrediente */}
+          {activeTab === 'ingredients' ? (
+            <>
+              <Input required label="Nome" value={ingForm.name} onChange={e => setIngForm({...ingForm, name: e.target.value})} />
+              <div className="grid grid-cols-2 gap-4">
+                <Input required label="Preço Pacote (R$)" value={ingForm.packagePrice} onChange={e => setIngForm({...ingForm, packagePrice: e.target.value})} />
+                <Input required label="Tamanho (g/ml)" type="number" value={ingForm.packageSize} onChange={e => setIngForm({...ingForm, packageSize: e.target.value})} />
+              </div>
+              <Input required label="Estoque Atual" type="number" value={ingForm.currentStock} onChange={e => setIngForm({...ingForm, currentStock: e.target.value})} />
+              <label className="flex items-center gap-2 cursor-pointer mt-2">
+                <input type="checkbox" checked={ingForm.hasWaste} onChange={e => setIngForm({...ingForm, hasWaste: e.target.checked})} className="text-brand focus:ring-brand" />
+                Aplicar taxa de desperdício (2%)
+              </label>
+            </>
+          ) : (
+            
+            /* Form de Receita Mãe */
+            <>
+              <Input required label="Nome da Massa/Receita" value={recipeForm.name} onChange={e => setRecipeForm({...recipeForm, name: e.target.value})} />
+              <Input required label="Rendimento Total (Quantas gramas de massa isso gera?)" type="number" value={recipeForm.yieldAmount} onChange={e => setRecipeForm({...recipeForm, yieldAmount: e.target.value})} />
+              
+              <div className="border p-3 rounded bg-gray-50 dark:bg-gray-800">
+                <label className="text-sm font-bold mb-2 block">Adicionar Ingrediente à Receita</label>
+                <select className="w-full p-2 border rounded mb-3" onChange={(e) => addIngredientToRecipe(e.target.value)} defaultValue="">
+                  <option value="" disabled>Selecione um ingrediente...</option>
+                  {ingredients.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
+                </select>
+
+                {recipeForm.ingredients.map(req => {
+                  const ingName = ingredients.find(i => i.id === req.ingredientId)?.name;
+                  return (
+                    <div key={req.ingredientId} className="flex justify-between items-center gap-2 mb-2">
+                      <span className="text-sm font-bold w-1/2">{ingName}</span>
+                      <Input type="number" placeholder="Quantas gramas usa?" value={req.amount} onChange={e => updateRecipeIngredientAmount(req.ingredientId, e.target.value)} />
+                      <button type="button" onClick={() => setRecipeForm({...recipeForm, ingredients: recipeForm.ingredients.filter(i => i.ingredientId !== req.ingredientId)})} className="text-red-500"><Trash2 size={18}/></button>
+                    </div>
+                  )
+                })}
+              </div>
+              
+              <div className="text-right font-black text-brand-dark">
+                Custo da Receita: R$ {calculateRecipeCost(recipeForm.ingredients).toFixed(2)}
+              </div>
+            </>
+          )}
+
+          <Button type="submit" className="mt-4">Salvar</Button>
         </form>
       </Modal>
     </div>
