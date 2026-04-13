@@ -7,7 +7,7 @@ export const useCatalog = () => {
   const [loading, setLoading] = useState(false);
 
   // Puxa o UID do admin logado
-  const getAdminUid = () => auth.currentUser?.uid;
+  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; 
 
   // 1. Buscar Produtos
   const fetchProducts = useCallback(async () => {
