@@ -5,7 +5,7 @@ import { db } from '../services/firebase';
 export const useStorefront = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
-  const adminUid = "SUA_CHAVE_AQUI_OU_IMPORT"; // <-- MANTENHA O SEU UID AQUI COMO VOCÊ FEZ ANTES!
+  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; // <-- MANTENHA O SEU UID AQUI COMO VOCÊ FEZ ANTES!
 
   const fetchActiveProducts = useCallback(async () => {
     if (!adminUid) return;
