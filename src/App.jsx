@@ -10,6 +10,7 @@ import { Inventory } from './pages/admin/Inventory';
 import { Customers } from './pages/admin/Customers';
 import { Dashboard } from './pages/admin/Dashboard';
 import { Operations } from './pages/admin/Operations';
+import { Ideas } from './pages/admin/Ideas';
 
 
 function App() {
@@ -32,6 +33,7 @@ function App() {
                   <Route path="/inventory" element={<Inventory />} />
                   <Route path="/catalog" element={<Catalog />} />
                   <Route path="/customers" element={<Customers />} />
+                  <Route path="/ideas" element={<Ideas />} />
                 </Routes>
               </AdminLayout>
             </ProtectedRoute>
