@@ -61,8 +61,7 @@ export const Operations = () => {
         <button onClick={() => setActiveTab('pdv')} className={`px-4 py-2 font-bold ${activeTab === 'pdv' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}>
           <ShoppingCart size={18} className="inline mr-2" /> Venda Rápida (PDV)
         </button>
-        <button onClick={() => setActiveTab('pending')} className={`px-4 py-2 font-bold flex items-center gap-2 ${activeTab === 'pending' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}>
-          <Clock size={18} /> Pedidos Pendentes
+          <button onClick={() => setActiveTab('pending')} className={`px-4 py-2 font-bold flex items-center gap-2 ${activeTab === 'pending' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}>          <Clock size={18} /> Pedidos Pendentes
           {pendingOrders.length > 0 && (
             <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full">{pendingOrders.length}</span>
           )}
