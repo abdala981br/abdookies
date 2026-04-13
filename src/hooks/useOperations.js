@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
 import { db } from '../services/firebase';
 
 export const useOperations = () => {
@@ -7,14 +7,13 @@ export const useOperations = () => {
   const [salesHistory, setSalesHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // A CHAVE ESTÁ AQUI, FIXA E DIRETA:
+  // COLOQUE SEU UID AQUI:
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchPendingOrders = useCallback(async () => {
     if (!adminUid) return;
     setLoading(true);
     try {
-      // Puxa tanto online_orders pendentes quanto reservations
       const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", adminUid));
       const qManual = query(collection(db, `admins/${adminUid}/reservations`), where("status", "==", "pending"));
       
@@ -25,13 +24,9 @@ export const useOperations = () => {
         ...snapOnline.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'online' })),
         ...snapManual.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'manual' }))
       ];
-      
       setPendingOrders(allOrders);
-    } catch (error) {
-      console.error("Erro ao buscar pendentes:", error);
-    } finally {
-      setLoading(false);
-    }
+    } catch (error) { console.error(error); } 
+    finally { setLoading(false); }
   }, []);
 
   const fetchSalesHistory = useCallback(async () => {
@@ -45,9 +40,7 @@ export const useOperations = () => {
   const registerSale = async (saleData) => {
     if (!adminUid) return false;
     try {
-      await addDoc(collection(db, `admins/${adminUid}/sales`), {
-        ...saleData, createdAt: serverTimestamp()
-      });
+      await addDoc(collection(db, `admins/${adminUid}/sales`), { ...saleData, createdAt: serverTimestamp() });
       return true;
     } catch (error) { return false; }
   };
@@ -55,11 +48,8 @@ export const useOperations = () => {
   const completeOrder = async (order) => {
     if (!adminUid) return;
     try {
-      if (order.source === 'online') {
-        await updateDoc(doc(db, "online_orders", order.id), { status: "concluded" });
-      } else {
-        await updateDoc(doc(db, `admins/${adminUid}/reservations`, order.id), { status: "concluded" });
-      }
+      if (order.source === 'online') await updateDoc(doc(db, "online_orders", order.id), { status: "concluded" });
+      else await updateDoc(doc(db, `admins/${adminUid}/reservations`, order.id), { status: "concluded" });
       
       await registerSale({
         customerName: order.customerInfo?.name || order.customerName,
@@ -68,15 +58,31 @@ export const useOperations = () => {
         type: order.source === 'online' ? 'site_order' : 'manual_order',
         date: new Date().toISOString()
       });
-      
       await fetchPendingOrders();
-    } catch (error) {
-      console.error("Erro ao concluir pedido:", error);
+    } catch (error) {}
+  };
+
+  // NOVAS FUNÇÕES: Add Manual e Deletar
+  const addManualOrder = async (orderData) => {
+    if (!adminUid) return;
+    try {
+      await addDoc(collection(db, `admins/${adminUid}/reservations`), {
+        ...orderData, status: 'pending', createdAt: serverTimestamp()
+      });
+      await fetchPendingOrders();
+    } catch (error) {}
+  };
+
+  const deleteOrder = async (order) => {
+    if (!adminUid) return;
+    if(window.confirm("Certeza que deseja cancelar/excluir este pedido?")) {
+      try {
+        if (order.source === 'online') await deleteDoc(doc(db, "online_orders", order.id));
+        else await deleteDoc(doc(db, `admins/${adminUid}/reservations`, order.id));
+        await fetchPendingOrders();
+      } catch (error) {}
     }
   };
 
-  return { 
-    pendingOrders, salesHistory, loading, 
-    fetchPendingOrders, fetchSalesHistory, registerSale, completeOrder 
-  };
+  return { pendingOrders, salesHistory, loading, fetchPendingOrders, fetchSalesHistory, registerSale, completeOrder, addManualOrder, deleteOrder };
 };
