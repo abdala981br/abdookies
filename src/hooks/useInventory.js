@@ -4,18 +4,22 @@ import { db, auth } from '../services/firebase';
 
 export const useInventory = () => {
   const [ingredients, setIngredients] = useState([]);
+  const [baseRecipes, setBaseRecipes] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const getAdminUid = () => auth.currentUser?.uid;
 
-  // Buscar no Estoque
+  // Busca Ingredientes e Receitas Base
   const fetchInventory = useCallback(async () => {
     const uid = getAdminUid();
     if (!uid) return;
     setLoading(true);
     try {
-      const snapshot = await getDocs(collection(db, `admins/${uid}/ingredients`));
-      setIngredients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const ingSnap = await getDocs(collection(db, `admins/${uid}/ingredients`));
+      setIngredients(ingSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      
+      const recipeSnap = await getDocs(collection(db, `admins/${uid}/baseRecipes`));
+      setBaseRecipes(recipeSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     } catch (error) {
       console.error("Erro ao buscar estoque:", error);
     } finally {
@@ -23,21 +27,13 @@ export const useInventory = () => {
     }
   }, []);
 
-  // CRUD
-  const addIngredient = async (data) => {
+  // CRUD Ingredientes
+  const saveIngredient = async (id, data) => {
     const uid = getAdminUid();
-    if (uid) {
-      await addDoc(collection(db, `admins/${uid}/ingredients`), data);
-      await fetchInventory();
-    }
-  };
-
-  const updateIngredient = async (id, data) => {
-    const uid = getAdminUid();
-    if (uid) {
-      await updateDoc(doc(db, `admins/${uid}/ingredients`, id), data);
-      await fetchInventory();
-    }
+    if (!uid) return;
+    if (id) await updateDoc(doc(db, `admins/${uid}/ingredients`, id), data);
+    else await addDoc(collection(db, `admins/${uid}/ingredients`), data);
+    await fetchInventory();
   };
 
   const deleteIngredient = async (id) => {
@@ -48,38 +44,32 @@ export const useInventory = () => {
     }
   };
 
-  // Cálculos Mágicos
-  const calculateBaseRecipeCost = (applyWasteTax = false) => {
-    let totalCost = 0;
-    ingredients.forEach(ing => {
-      const costPerUnit = ing.packagePrice / ing.packageSize;
-      const usageCost = costPerUnit * ing.usagePerRecipe;
-      totalCost += usageCost;
-    });
-    return applyWasteTax ? totalCost * 1.02 : totalCost;
+  // CRUD Receitas Base
+  const saveBaseRecipe = async (id, data) => {
+    const uid = getAdminUid();
+    if (!uid) return;
+    if (id) await updateDoc(doc(db, `admins/${uid}/baseRecipes`, id), data);
+    else await addDoc(collection(db, `admins/${uid}/baseRecipes`), data);
+    await fetchInventory();
   };
 
-  const simulateProduction = (batchesToProduce) => {
-    const shoppingList = [];
-    let totalMarketCost = 0;
-
-    ingredients.forEach(ing => {
-      const totalNeeded = ing.usagePerRecipe * batchesToProduce;
-      const deficit = totalNeeded - (ing.currentStock || 0);
-
-      if (deficit > 0) {
-        const packagesToBuy = Math.ceil(deficit / ing.packageSize);
-        const cost = packagesToBuy * ing.packagePrice;
-        shoppingList.push({ name: ing.name, packagesToBuy, cost });
-        totalMarketCost += cost;
+  // Calcula o Custo da Receita Base em tempo real
+  const calculateRecipeCost = (recipeIngredients) => {
+    let totalCost = 0;
+    recipeIngredients.forEach(req => {
+      const dbIng = ingredients.find(i => i.id === req.ingredientId);
+      if (dbIng) {
+        const costPerUnit = dbIng.packagePrice / dbIng.packageSize;
+        let usageCost = costPerUnit * req.amount;
+        if (dbIng.hasWaste) usageCost *= 1.02; // +2% desperdício se ativo
+        totalCost += usageCost;
       }
     });
-
-    return { shoppingList, totalMarketCost };
+    return totalCost;
   };
 
   return {
-    ingredients, loading, fetchInventory, addIngredient, updateIngredient, deleteIngredient,
-    calculateBaseRecipeCost, simulateProduction
+    ingredients, baseRecipes, loading, fetchInventory, 
+    saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost
   };
 };
