@@ -20,6 +20,7 @@ export const AdminLayout = ({ children }) => {
 
   const navItems = [
     { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/admin/operations', label: 'Operação & PDV', icon: ShoppingBag },
     { path: '/admin/catalog', label: 'Catálogo & Loja', icon: Store },
     { path: '/admin/inventory', label: 'Estoque & Produção', icon: Package },
     { path: '/admin/customers', label: 'Clientes & Rede', icon: Users },
