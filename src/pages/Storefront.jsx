@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
+import { useOperations } from '../hooks/useOperations';
 import { ProductCard } from '../components/storefront/ProductCard';
 import { CartDrawer } from '../components/storefront/CartDrawer';
 import { Button } from '../components/ui/Button';
@@ -10,13 +11,17 @@ import { Card } from '../components/ui/Card';
 
 export const Storefront = () => {
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
+  const { pendingOrders, fetchPendingOrders } = useOperations();
   const { items } = useCartStore();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('menu');
   const [ideaForm, setIdeaForm] = useState({ name: '', type: 'sabor', text: '', canPublish: true });
   const [isSubmittingIdea, setIsSubmittingIdea] = useState(false);
 
-  useEffect(() => { fetchActiveProducts(); }, [fetchActiveProducts]);
+  useEffect(() => { 
+    fetchActiveProducts(); 
+    fetchPendingOrders(); 
+  }, [fetchActiveProducts, fetchPendingOrders]);
 
   const handleIdeaSubmit = async (e) => {
     e.preventDefault();
@@ -31,14 +36,24 @@ export const Storefront = () => {
 
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
-  // SEPARAÇÃO DOS PRODUTOS
-  const todayStr = new Date().toISOString().split('T')[0];
+  // A MATEMÁTICA DO ESTOQUE LIVRE
+  const getReservedCount = (productName) => {
+    let count = 0;
+    pendingOrders.forEach(order => {
+      if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; });
+    });
+    return count;
+  };
   
-  // Pronta Entrega = Tem estoque E (não tem data OU a data é hoje/passado)
-  const readyToGo = products.filter(p => (p.stock || 0) > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr));
+  // Pronta Entrega: Apenas quem tem estoque físico sobrando hoje!
+  const readyToGo = products.filter(p => {
+    const reserved = getReservedCount(p.name);
+    const availableStock = (p.stock || 0) - reserved;
+    return availableStock > 0;
+  });
   
-  // Encomenda = Sem estoque, OU com estoque mas só pra uma data futura
-  const toOrder = products.filter(p => (p.stock || 0) <= 0 || (p.nextBatchDate && p.nextBatchDate > todayStr));
+  // Sob Encomenda: TODOS os produtos da loja! (Sempre disponíveis para o futuro)
+  const toOrder = products;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
@@ -66,75 +81,68 @@ export const Storefront = () => {
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
             {loading ? <p className="text-gray-500">Carregando fornadas...</p> : products.length === 0 ? <p className="text-gray-500">Nenhum cookie disponível no momento.</p> : (
               <>
-                {/* SESSÃO 1: PRONTA ENTREGA */}
+                {/* SESSÃO 1: PRONTA ENTREGA (SÓ APARECE SE TIVER ESTOQUE) */}
                 {readyToGo.length > 0 && (
-                  <div>
-                    <h2 className="text-2xl font-black mb-6 text-green-600 dark:text-green-500 flex items-center gap-2">
+                  <div className="bg-green-50 dark:bg-green-900/10 p-6 rounded-2xl border border-green-200 dark:border-green-900/30">
+                    <h2 className="text-2xl font-black mb-2 text-green-600 dark:text-green-500 flex items-center gap-2">
                       <Zap size={24} /> Pronta Entrega
                     </h2>
+                    <p className="text-sm text-green-800/70 dark:text-green-400 mb-6">Poucas unidades disponíveis para hoje! Corra antes que acabe.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {readyToGo.map(p => <ProductCard key={p.id} product={p} />)}
+                      {/* Passamos uma flag especial "isReadyToGo" pro Card saber que é o lote de hoje */}
+                      {readyToGo.map(p => <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true}} />)}
                     </div>
                   </div>
                 )}
 
-                {/* SESSÃO 2: SOB ENCOMENDA */}
-                {toOrder.length > 0 && (
-                  <div className={readyToGo.length > 0 ? "pt-10 border-t border-gray-200 dark:border-gray-800" : ""}>
-                    <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2">
-                      <CalendarClock size={24} className="text-brand-dark" /> Sob Encomenda
-                    </h2>
-                    <p className="text-sm text-gray-500 mb-6">Reserve os seus para as próximas fornadas.</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {toOrder.map(p => <ProductCard key={p.id} product={p} />)}
-                    </div>
+                {/* SESSÃO 2: SOB ENCOMENDA (TODO O CATÁLOGO) */}
+                <div>
+                  <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2">
+                    <CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio Completo)
+                  </h2>
+                  <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para a próxima semana.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {/* Aqui não passa a flag, então o Card sabe que é encomenda futura */}
+                    {toOrder.map(p => <ProductCard key={`order-${p.id}`} product={p} />)}
                   </div>
-                )}
+                </div>
               </>
             )}
           </div>
         )}
 
+        {/* ... [MURAL DE COMUNIDADE CONTINUA IGUAL] ... */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* O MURAL CONTINUA IGUAL */}
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30">
-              <h2 className="text-xl font-black text-brand-dark dark:text-brand-light flex items-center gap-2 mb-4">
-                <Gift /> Como funciona o Indique e Ganhe?
-              </h2>
+              <h2 className="text-xl font-black text-brand-dark dark:text-brand-light flex items-center gap-2 mb-4"><Gift /> Como funciona o Indique e Ganhe?</h2>
               <div className="space-y-3 text-gray-800 dark:text-gray-200">
                 <p>Nós amamos quando você espalha a palavra sobre os nossos cookies! Por isso, criamos recompensas:</p>
                 <ul className="list-disc list-inside space-y-2 ml-2 font-medium">
-                  <li><strong>1 Compra Sua + 2 Indicações:</strong> Você ganha 1 Mini Cookie de brinde! </li>
-                  <li><strong>1 Compra Sua+ 5 Indicações:</strong> Você ganha 1 Cookie Grande de brinde! </li>
+                  <li><strong>2 Indicações + 1 Compra Sua:</strong> Você ganha 1 Mini Cookie de brinde! 🍪</li>
+                  <li><strong>5 Indicações + 1 Compra Sua:</strong> Você ganha 1 Cookie Grande de brinde! 🍪🍪</li>
                 </ul>
                 <p className="text-sm mt-4 italic text-gray-600 dark:text-gray-400">Basta a pessoa colocar o seu nome no campo "Quem te indicou?" na hora da compra dela.</p>
               </div>
             </Card>
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <Card className="flex flex-col">
-                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
-                  <CalendarClock className="text-brand-dark" /> Eventos & Novidades
-                </h2>
+                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><CalendarClock className="text-brand-dark" /> Eventos & Novidades</h2>
                 <div className="bg-brand-light/10 dark:bg-gray-800 p-6 rounded-xl text-center border-2 border-dashed border-brand/30 dark:border-gray-700 flex-1 flex flex-col items-center justify-center">
                   <p className="font-black text-xl text-gray-700 dark:text-gray-300 mb-2">Grandes coisas estão por vir...</p>
                   <p className="text-sm text-gray-500 font-medium leading-relaxed">Em breve teremos atualizações sobre os nossos novos eventos! Fique de olho e prepare-se para mais surpresas doces.</p>
                 </div>
               </Card>
-
               <Card className="border-t-4 border-blue-500">
-                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
-                  <Send /> Caixa de Ideias e Feedbacks
-                </h2>
+                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><Send /> Caixa de Ideias e Feedbacks</h2>
                 <form onSubmit={handleIdeaSubmit} className="flex flex-col gap-4">
                   <Input required label="Seu Nome (ou apelido)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que quer enviar?</label>
                     <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" value={ideaForm.type} onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}>
-                      <option value="sabor">Nova ideia de Sabor</option>
-                      <option value="produto">Nova ideia de Produto</option>
-                      <option value="feedback">Feedback / Avaliação</option>
+                      <option value="sabor">💡 Nova ideia de Sabor</option>
+                      <option value="produto">📦 Nova ideia de Produto</option>
+                      <option value="feedback">🗣️ Feedback / Avaliação</option>
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
