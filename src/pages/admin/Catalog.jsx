@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, Eye, EyeOff, Package } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, EyeOff, Package, Target } from 'lucide-react';
 import { useCatalog } from '../../hooks/useCatalog';
-import { useInventory } from '../../hooks/useInventory'; // NOVO: Pra puxar o estoque
+import { useInventory } from '../../hooks/useInventory';
+import { useOperations } from '../../hooks/useOperations'; // NOVO IMPORT PARA O CONTADOR
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
@@ -9,7 +10,8 @@ import { Input } from '../../components/ui/Input';
 
 export const Catalog = () => {
   const { products, loading, fetchProducts, addProduct, updateProduct, deleteProduct } = useCatalog();
-  const { ingredients, baseRecipes, fetchInventory } = useInventory(); // Traz as receitas e ingredientes
+  const { ingredients, baseRecipes, fetchInventory } = useInventory();
+  const { pendingOrders, fetchPendingOrders } = useOperations(); // TRAZ OS PEDIDOS
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -19,7 +21,7 @@ export const Catalog = () => {
     name: '', description: '', price: '', type: 'individual', visible: true, recipeItems: []
   });
 
-  useEffect(() => { fetchProducts(); fetchInventory(); }, [fetchProducts, fetchInventory]);
+  useEffect(() => { fetchProducts(); fetchInventory(); fetchPendingOrders(); }, [fetchProducts, fetchInventory, fetchPendingOrders]);
 
   const handleOpenModal = (product = null) => {
     if (product) {
@@ -51,9 +53,22 @@ export const Catalog = () => {
   const addRecipeItem = (e) => {
     const value = e.target.value;
     if (!value) return;
-    const [type, id] = value.split('|'); // Pega tipo (baseRecipe ou ingredient) e ID
+    const [type, id] = value.split('|'); 
     const exists = formData.recipeItems.find(i => i.id === id);
     if (!exists) setFormData({ ...formData, recipeItems: [...formData.recipeItems, { id, type, amount: 0 }] });
+  };
+
+  // MATEMÁTICA DO CONTADOR: Descobre quantos de cada produto já foram vendidos na fila de pendentes
+  const getReservedCount = (productName) => {
+    let count = 0;
+    pendingOrders.forEach(order => {
+      if(order.items) {
+        order.items.forEach(item => {
+          if (item.name === productName) count += item.quantity;
+        });
+      }
+    });
+    return count;
   };
 
   return (
@@ -64,28 +79,56 @@ export const Catalog = () => {
       </div>
 
       {loading ? <p className="text-center py-10 animate-pulse">Carregando catálogo...</p> : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {products.map(product => (
-            <Card key={product.id} className={`flex flex-col transition-all ${!product.visible && 'opacity-50 grayscale'}`}>
-              <div className="flex justify-between items-start mb-2">
-                <h3 className="font-bold text-lg text-gray-800 dark:text-white">{product.name}</h3>
-                <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded-full uppercase font-bold text-gray-600 dark:text-gray-300">{product.type}</span>
-              </div>
-              <p className="text-sm text-gray-500 mb-4 flex-1">{product.description}</p>
-              <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-700">
-                <span className="font-black text-brand-dark dark:text-brand-light">R$ {Number(product.price).toFixed(2).replace('.', ',')}</span>
-                <div className="flex gap-2">
-                  <button onClick={() => handleToggleVisibility(product)} className="p-2 text-gray-500">{product.visible ? <Eye size={18} /> : <EyeOff size={18} />}</button>
-                  <button onClick={() => handleOpenModal(product)} className="p-2 text-blue-500"><Edit size={18} /></button>
-                  <button onClick={() => handleDelete(product.id)} className="p-2 text-red-500"><Trash2 size={18} /></button>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {products.map(product => {
+            // Contas do Estoque
+            const reserved = getReservedCount(product.name);
+            const totalStock = product.stock || 0;
+            const available = totalStock - reserved;
+
+            return (
+              <Card key={product.id} className={`flex flex-col transition-all ${!product.visible && 'opacity-50 grayscale'} overflow-hidden p-0`}>
+                
+                {/* O SUPER CONTADOR NO TOPO DO CARD */}
+                {totalStock > 0 && (
+                  <div className="bg-gray-100 dark:bg-gray-800 p-3 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                      <Target size={16} className="text-brand-dark" />
+                      <span className="text-xs font-bold text-gray-600 dark:text-gray-300">
+                        {product.nextBatchDate ? product.nextBatchDate.split('-').reverse().join('/') : 'Estoque'}
+                      </span>
+                    </div>
+                    <div className="flex gap-3 text-xs">
+                      <span className="font-bold text-gray-500">Total: {totalStock}</span>
+                      <span className="font-bold text-blue-500">Reserv.: {reserved}</span>
+                      <span className={`font-black ${available <= 0 ? 'text-red-500' : 'text-green-500'}`}>Livre: {available}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="p-5 flex flex-col flex-1">
+                  <div className="flex justify-between items-start mb-2">
+                    <h3 className="font-bold text-lg text-gray-800 dark:text-white">{product.name}</h3>
+                    <span className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded-full uppercase font-bold text-gray-600 dark:text-gray-300">{product.type}</span>
+                  </div>
+                  <p className="text-sm text-gray-500 mb-4 flex-1">{product.description}</p>
+                  
+                  <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-700">
+                    <span className="font-black text-brand-dark dark:text-brand-light">R$ {Number(product.price).toFixed(2).replace('.', ',')}</span>
+                    <div className="flex gap-2">
+                      <button onClick={() => handleToggleVisibility(product)} className="p-2 text-gray-500">{product.visible ? <Eye size={18} /> : <EyeOff size={18} />}</button>
+                      <button onClick={() => handleOpenModal(product)} className="p-2 text-blue-500"><Edit size={18} /></button>
+                      <button onClick={() => handleDelete(product.id)} className="p-2 text-red-500"><Trash2 size={18} /></button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            )
+          })}
         </div>
       )}
 
-      {/* MODAL COM FICHA TÉCNICA */}
+      {/* MODAL COM FICHA TÉCNICA IGUAL AO DE ANTES */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Editar Produto" : "Novo Produto"}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Produto" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
@@ -109,7 +152,6 @@ export const Catalog = () => {
             <span className="font-bold">Exibir na loja online</span>
           </label>
 
-          {/* A FICHA TÉCNICA AQUI */}
           <div className="bg-brand/10 p-4 rounded-xl border border-brand/20">
             <h4 className="font-black text-brand-dark mb-2">Ficha Técnica (Cálculo de Lucro)</h4>
             <p className="text-xs text-yellow-800 mb-3">Escolha de qual massa ou ingrediente esse cookie é feito.</p>
