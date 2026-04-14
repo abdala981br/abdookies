@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { useCartStore } from '../../hooks/useCartStore';
 
+// Coleção gigante de 30 frases fofas e criativas!
 const CUTE_PHRASES = [
   "Em breve uma foto de dar água na boca...",
   "Imagina um cookie perfeito. É esse aqui!",
@@ -14,16 +15,39 @@ const CUTE_PHRASES = [
   "Feche os olhos e sinta o cheirinho de forno...",
   "O fotógrafo comeu antes de tirar a foto.",
   "Tirando um cochilo na assadeira, volto logo!",
-  "Uma surpresa deliciosa te aguarda aqui..."
+  "Uma surpresa deliciosa te aguarda aqui...",
+  "Cookie assando... Câmera aguardando...",
+  "Sou tímido pras câmeras, mas perfeito pro paladar.",
+  "Estou no forno ficando bronzeado pra você...",
+  "O ingrediente secreto é o carinho (e a manteiga).",
+  "Escondidinho na massa, mas pronto pra brilhar.",
+  "Se cookie bom não precisasse de foto, eu seria a prova.",
+  "Crocante por fora, misterioso por dentro.",
+  "Minha foto atrasou, mas a minha fornada tá no ponto!",
+  "Aperte o '+' e deixe eu fazer seu dia mais doce.",
+  "Dica: Esse sabor não costuma durar muito tempo...",
+  "Coma com os olhos fechados. O sabor é melhor que qualquer foto.",
+  "Aguardando a luz perfeita pra mostrar meu recheio.",
+  "Quentinho, macio e (temporariamente) invisível.",
+  "Fui devorado na sessão de fotos. Ops!",
+  "A foto sumiu, mas o sabor inesquecível continua aqui.",
+  "Pense numa mordida dos sonhos. Pensou? Sou eu.",
+  "Eu posso não ter foto, mas tenho seu coração.",
+  "Sessão de fotos? Preferi ficar na cozinha perfumando o ar.",
+  "O mistério aumenta o sabor. Pode confiar!",
+  "Sou como um abraço em forma de massa de cookie."
 ];
 
 export const ProductCard = ({ product }) => {
   const { addItem } = useCartStore();
 
-  // Garante que a frase seja sempre a mesma para aquele cookie específico
+  // Garante que a frase seja sorteada 1 vez por carregamento (Refresh da tela),
+  // e diminui a chance de ter duas frases repetidas ao mesmo tempo na tela!
   const randomPhrase = useMemo(() => {
+    // Mistura o ID do cookie com um número aleatório gerado na hora
+    const seed = Math.floor(Math.random() * CUTE_PHRASES.length);
     const hash = product.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return CUTE_PHRASES[hash % CUTE_PHRASES.length];
+    return CUTE_PHRASES[(hash + seed) % CUTE_PHRASES.length];
   }, [product.id]);
 
   return (
