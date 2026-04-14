@@ -59,7 +59,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       setOrderSuccess(true);
       
       // Tenta abrir o zap
-      window.open(`https://wa.me/55${storePhone}?text=${encodeURIComponent(text)}`, '_blank');
+      window.open(`https://wa.me/5511952210115?text=${encodeURIComponent(text)}`, '_blank');
     } catch (error) { alert("Erro ao processar."); } 
     finally { setIsSubmitting(false); }
   };
