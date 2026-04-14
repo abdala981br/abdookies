@@ -168,7 +168,7 @@ export const Storefront = () => {
                     </label>
                   )}
                   
-                  {{/* BOTÃO INDESTRUTÍVEL COM Z-INDEX FORÇADO */}
+                  {{/* BOTÃO INDESTRUTÍVEL COM Z-INDEX FORÇADO */}}
                   <button 
                     type="button" 
                     onClick={(e) => {
