@@ -12,42 +12,45 @@ export const Storefront = () => {
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
   const { pendingOrders, fetchPendingOrders } = useOperations();
   const { items } = useCartStore();
+  
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('menu');
-  
   const [ideaForm, setIdeaForm] = useState({ name: '', type: 'sabor', text: '', canPublish: true });
   const [isSubmittingIdea, setIsSubmittingIdea] = useState(false);
-  
-  // ESTADO DA ANIMAÇÃO DO CARRINHO
   const [wiggle, setWiggle] = useState(false);
 
   useEffect(() => { fetchActiveProducts(); fetchPendingOrders(); }, [fetchActiveProducts, fetchPendingOrders]);
 
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
-  // SEMPRE QUE A QUANTIDADE TOTAL DE ITENS MUDAR (COMPRAR ALGO), TOCA A ANIMAÇÃO!
   useEffect(() => {
     if (totalItems > 0) {
       setWiggle(true);
-      setTimeout(() => setWiggle(false), 500); // Treme a sacola por meio segundo
+      setTimeout(() => setWiggle(false), 500); 
     }
   }, [totalItems]);
 
-  // FUNÇÃO DE FEEDBACK CONSERTADA PARA TODOS OS NAVEGADORES
+  // A BLINDAGEM MÁXIMA PARA IPHONE/SAMSUNG AQUI
   const handleIdeaSubmit = async (e) => {
     e.preventDefault();
-    if (!ideaForm.name.trim() || !ideaForm.text.trim()) {
-      return alert("Por favor, preencha o seu nome e a sua mensagem!");
+    
+    // Nossa própria validação (Se a pessoa não preencheu, o JS avisa e não trava)
+    if (!ideaForm.name || ideaForm.name.trim() === '') {
+      return alert("Faltou o seu Nome! Conta pra gente quem você é 😊");
+    }
+    if (!ideaForm.text || ideaForm.text.trim() === '') {
+      return alert("Ei, faltou escrever a sua ideia ou feedback na mensagem! 🍪");
     }
 
     setIsSubmittingIdea(true);
     const success = await submitIdea(ideaForm);
     setIsSubmittingIdea(false);
+    
     if (success) {
       alert("Sua mensagem foi enviada com sucesso! Muito obrigado ❤️");
       setIdeaForm({ name: '', type: 'sabor', text: '', canPublish: true });
     } else {
-      alert("Erro ao enviar mensagem. Tente novamente!");
+      alert("Oops! A nossa conexão com o forno caiu. Tente de novo!");
     }
   };
 
@@ -73,7 +76,6 @@ export const Storefront = () => {
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <h1 className="text-2xl font-black text-brand-dark dark:text-brand">Abdookies.</h1>
           
-          {/* BOTÃO DA SACOLA COM ANIMAÇÃO "WIGGLE" */}
           <button 
             onClick={() => setIsCartOpen(true)} 
             className={`relative p-2 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-gray-200 transition-all ${wiggle ? 'scale-125 rotate-12 text-brand-dark' : 'scale-100 text-gray-800 dark:text-white'}`}
@@ -121,8 +123,8 @@ export const Storefront = () => {
               <div className="space-y-3 text-gray-800 dark:text-gray-200">
                 <p>Nós amamos quando você espalha a palavra sobre os nossos cookies! Por isso, criamos recompensas:</p>
                 <ul className="list-disc list-inside space-y-2 ml-2 font-medium">
-                  <li><strong>2 Indicações + 1 Compra Sua:</strong> Você ganha 1 Mini Cookie de brinde! z</li>
-                  <li><strong>5 Indicações + 1 Compra Sua:</strong> Você ganha 1 Cookie Grande de brinde! </li>
+                  <li><strong>2 Indicações + 1 Compra Sua:</strong> Você ganha 1 Mini Cookie de brinde! 🍪</li>
+                  <li><strong>5 Indicações + 1 Compra Sua:</strong> Você ganha 1 Cookie Grande de brinde! 🍪🍪</li>
                 </ul>
                 <p className="text-sm mt-4 italic text-gray-600 dark:text-gray-400">Basta a pessoa colocar o seu nome no campo "Quem te indicou?" na hora da compra dela.</p>
               </div>
@@ -139,9 +141,13 @@ export const Storefront = () => {
               <Card className="border-t-4 border-blue-500">
                 <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><Send /> Caixa de Ideias e Feedbacks</h2>
                 
-                {/* FORMULÁRIO BLINDADO (Ação direto no botão) */}
+                {/* FORMULÁRIO SEM A PALAVRA "REQUIRED" - 100% FUNCIONAL EM SAFARI E SAMSUNG! */}
                 <form className="flex flex-col gap-4">
-                  <Input label="Seu Nome (ou apelido)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Seu Nome (ou apelido)</label>
+                    <input type="text" className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
+                  </div>
+                  
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que quer enviar?</label>
                     <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" value={ideaForm.type} onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}>
@@ -150,16 +156,19 @@ export const Storefront = () => {
                       <option value="feedback">🗣️ Feedback / Avaliação</option>
                     </select>
                   </div>
+                  
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagem</label>
                     <textarea rows={4} className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} />
                   </div>
+                  
                   {ideaForm.type === 'feedback' && (
                     <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
                       <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="text-brand rounded w-5 h-5" /> Pode publicar?
                     </label>
                   )}
-                  {/* BOTÃO COM ONCLICK DIRETO (Ignora bugs de Samsung Internet) */}
+                  
+                  {/* BOTÃO INDESTRUTÍVEL */}
                   <button type="button" onClick={handleIdeaSubmit} disabled={isSubmittingIdea} className="mt-2 h-12 text-lg bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex items-center justify-center transition-colors">
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
