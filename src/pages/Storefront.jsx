@@ -8,6 +8,8 @@ import { CartDrawer } from '../components/storefront/CartDrawer';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 
+
+
 export const Storefront = () => {
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
   const { pendingOrders, fetchPendingOrders } = useOperations();
