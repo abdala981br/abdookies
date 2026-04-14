@@ -5,6 +5,8 @@ import { Input } from '../ui/Input';
 import { useCartStore } from '../../hooks/useCartStore';
 import { useStorefront } from '../../hooks/useStorefront';
 
+const MIN_DAYS_AHEAD = 1; // 1 = Sob Encomenda sem data joga pro dia seguinte no mínimo.
+
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const { items, removeItem, getCartTotal, clearCart } = useCartStore();
   const { submitOnlineOrder } = useStorefront();
@@ -16,47 +18,31 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
   const total = getCartTotal();
 
-  // INTELIGÊNCIA DO CALENDÁRIO: Pronta Entrega vs Sob Encomenda
+  // INTELIGÊNCIA DO CALENDÁRIO CORRIGIDA
   const [minDate, setMinDate] = useState('');
-  const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
   useEffect(() => {
     const todayObj = new Date();
     const todayStr = todayObj.toISOString().split('T')[0];
     
-    // A data base começa como HOJE (Para a Pronta Entrega)
-    let requiredDate = todayStr;
-    let outOfStockFound = false;
+    let requiredDate = todayStr; // Por padrão, libera pra hoje.
 
-    // Vasculha o carrinho item por item
     items.forEach(item => {
-      const stock = item.stock || 0;
-      
-      // SE O ESTOQUE ACABOU (Sob encomenda)
-      if (stock <= 0) {
-        outOfStockFound = true; // Avisa o sistema que tem item sem estoque
+      // 1. Se o cookie tem uma data de fornada no FUTURO, a trava vira a data dele, independente do estoque.
+      if (item.nextBatchDate && item.nextBatchDate > todayStr) {
+        if (item.nextBatchDate > requiredDate) requiredDate = item.nextBatchDate;
+      } 
+      // 2. Se o cookie NÃO tem data futura, mas ESTÁ SEM ESTOQUE (<= 0), aplica a regra de "Amanhã" (MIN_DAYS_AHEAD).
+      else if ((item.stock || 0) <= 0) {
+        const minAheadObj = new Date();
+        minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD);
+        const minAheadStr = minAheadObj.toISOString().split('T')[0];
         
-        // 1. Se tem fornada marcada pra depois de amanhã, o mínimo é a fornada!
-        if (item.nextBatchDate && item.nextBatchDate > requiredDate) {
-          requiredDate = item.nextBatchDate;
-        } 
-        // 2. Se NÃO tem fornada marcada, o mínimo vira AMANHÃ (1 dia de antecedência)
-        else if (!item.nextBatchDate || item.nextBatchDate <= todayStr) {
-          const tomorrowObj = new Date();
-          tomorrowObj.setDate(tomorrowObj.getDate() + 1);
-          const tomorrowStr = tomorrowObj.toISOString().split('T')[0];
-          
-          if (requiredDate < tomorrowStr) {
-            requiredDate = tomorrowStr;
-          }
-        }
+        if (minAheadStr > requiredDate) requiredDate = minAheadStr;
       }
     });
 
-    setHasOutOfStock(outOfStockFound);
     setMinDate(requiredDate);
-    
-    // Se a data já preenchida for menor que a nova data mínima exigida, reseta.
     if (formData.date && formData.date < requiredDate) setFormData({ ...formData, date: '' });
   }, [items, formData.date]);
 
@@ -67,7 +53,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const handleCheckout = async (e) => {
     e.preventDefault();
     if (items.length === 0) return;
-    if (formData.date < minDate) return alert(`A data mínima para estes produtos é dia ${minDate.split('-').reverse().join('/')}.`);
+    if (formData.date < minDate) return alert(`As nossas fornadas levam um tempo! A data mais próxima permitida para estes produtos é dia ${minDate.split('-').reverse().join('/')}.`);
     
     setIsSubmitting(true);
     try {
@@ -87,7 +73,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       clearCart();
       setOrderSuccess(true);
       window.open(`https://wa.me/55${storePhone}?text=${encodeURIComponent(text)}`, '_blank');
-    } catch (error) { alert("Erro ao processar."); } 
+    } catch (error) { alert("Erro ao processar o pedido. Tente novamente!"); } 
     finally { setIsSubmitting(false); }
   };
 
@@ -102,12 +88,9 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4">
       <div className="bg-white dark:bg-gray-900 w-full max-w-md h-full md:rounded-2xl shadow-2xl flex flex-col relative overflow-hidden">
         
-        {/* TELA DE SUCESSO (Cobre o carrinho quando finaliza) */}
         {orderSuccess ? (
           <div className="absolute inset-0 z-10 bg-white dark:bg-gray-900 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-300">
-            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6">
-              <HeartHandshake size={40} />
-            </div>
+            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6"><HeartHandshake size={40} /></div>
             <h2 className="text-2xl font-black text-gray-800 dark:text-white mb-2">Pedido Recebido, {lastOrderDetails?.name}!</h2>
             <p className="text-gray-500 dark:text-gray-400 mb-8">Sua fornada está garantida na nossa lista de produção.</p>
             
@@ -117,15 +100,11 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
               <div className="flex justify-between text-sm text-gray-500"><span>Valor Estimado:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
             </div>
 
-            <p className="text-xs text-gray-400 italic mb-8 px-2">
-              Se o seu WhatsApp não abriu ou fechou sem querer, não se preocupe! Nós recebemos o seu pedido pelo sistema e entraremos em contato no número que você cadastrou para confirmar.
-            </p>
-
+            <p className="text-xs text-gray-400 italic mb-8 px-2">Se o seu WhatsApp não abriu ou fechou sem querer, não se preocupe! Nós recebemos o seu pedido pelo sistema e entraremos em contato no número que você cadastrou para confirmar.</p>
             <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
           
-          /* TELA NORMAL DO CARRINHO (FORMS LIMPOS) */
           <>
             <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800">
               <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800 dark:text-white"><ShoppingBag /> Seu Carrinho</h2>
@@ -133,20 +112,26 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900">
-              {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => (
+              {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => {
+                
+                const todayStr = new Date().toISOString().split('T')[0];
+                const isFutureBatch = item.nextBatchDate && item.nextBatchDate > todayStr;
+                const hasStock = (item.stock || 0) > 0;
+
+                return (
                 <div key={item.id} className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 py-4">
                   <div>
                     <p className="font-bold text-gray-800 dark:text-white">{item.quantity}x {item.name}</p>
                     <p className="text-sm text-brand-dark font-black">R$ {item.price.toFixed(2)}</p>
                     
-                    {/* AVISOS INTELIGENTES DE ESTOQUE NO CARRINHO */}
-                    {(item.stock || 0) > 0 ? (
+                    {/* AVISOS VISUAIS INTELIGENTES */}
+                    {isFutureBatch ? (
+                      <p className="text-[10px] bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
+                        <CalendarClock size={10}/> Agendado p/: {item.nextBatchDate.split('-').reverse().join('/')}
+                      </p>
+                    ) : hasStock ? (
                       <p className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded mt-1 inline-flex items-center font-bold">
                         ✅ Pronta Entrega
-                      </p>
-                    ) : item.nextBatchDate && item.nextBatchDate > new Date().toISOString().split('T')[0] ? (
-                      <p className="text-[10px] bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
-                        <CalendarClock size={10}/> Disponível dia: {item.nextBatchDate.split('-').reverse().join('/')}
                       </p>
                     ) : (
                       <p className="text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
@@ -156,7 +141,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   </div>
                   <button onClick={() => removeItem(item.id)} className="text-red-400 hover:text-red-600 p-2"><Trash2 size={18}/></button>
                 </div>
-              ))}
+              )})}
             </div>
 
             {items.length > 0 && (
@@ -168,7 +153,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Data Desejada</label>
                     <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-brand" />
-                    {hasOutOfStock && <span className="text-[9px] text-orange-500 font-bold mt-1">Sua sacola tem itens sob encomenda.</span>}
                   </div>
                 </div>
                 
@@ -185,9 +169,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-500 text-center italic mb-4 px-2">
-                  ⚠️ Lembre-se: O pedido só é válido após a nossa confirmação e bate-papo no WhatsApp. Vamos acertar os detalhes por lá! 🍪
-                </p>
+                <p className="text-xs text-gray-500 text-center italic mb-4 px-2">Lembre-se: O pedido só é válido após a nossa confirmação e bate-papo no WhatsApp. Vamos acertar os últimos detalhes por lá!</p>
 
                 <div className="flex justify-between items-center mb-4 text-xl font-black text-gray-800 dark:text-white">
                   <span>Total Estimado:</span><span className="text-brand-dark">R$ {total.toFixed(2)}</span>
