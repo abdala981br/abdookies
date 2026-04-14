@@ -144,8 +144,9 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   )}
                 </div>
 
-                <p className="text-[11px] text-gray-500 text-center italic mb-4">⚠️ A confirmação do pedido será sempre pelo WhatsApp, mediante o meu aval.</p>
-
+                  <p className="text-xs text-gray-500 text-center italic mb-4 px-2">
+                    ⚠️ Lembre-se: O pedido só é válido após a nossa confirmação e bate-papo no WhatsApp. Vamos acertar os detalhes por lá!
+                  </p>
                 <div className="flex justify-between items-center mb-4 text-xl font-black text-gray-800 dark:text-white">
                   <span>Total Estimado:</span><span className="text-brand-dark">R$ {total.toFixed(2)}</span>
                 </div>
