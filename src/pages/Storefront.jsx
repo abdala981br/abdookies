@@ -168,8 +168,17 @@ export const Storefront = () => {
                     </label>
                   )}
                   
-                  {/* BOTÃO INDESTRUTÍVEL */}
-                  <button type="button" onClick={handleIdeaSubmit} disabled={isSubmittingIdea} className="mt-2 h-12 text-lg bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex items-center justify-center transition-colors">
+                  {{/* BOTÃO INDESTRUTÍVEL COM Z-INDEX FORÇADO */}
+                  <button 
+                    type="button" 
+                    onClick={(e) => {
+                      e.preventDefault(); // Impede qualquer reload nativo
+                      e.stopPropagation(); // Impede que o clique "fuja" pra outro elemento
+                      handleIdeaSubmit(e);
+                    }} 
+                    disabled={isSubmittingIdea} 
+                    className="relative z-50 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-black flex items-center justify-center transition-all shadow-xl cursor-pointer w-full"
+                    style={{ WebkitTapHighlightColor: 'transparent' }} // Remove o bug de clique fantasma do Safari/iOS>
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
                 </form>
