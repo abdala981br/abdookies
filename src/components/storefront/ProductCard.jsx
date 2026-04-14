@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Image as ImageIcon } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { useCartStore } from '../../hooks/useCartStore';
 
-// Coleção gigante de 30 frases fofas e criativas!
 const CUTE_PHRASES = [
   "Em breve uma foto de dar água na boca...",
   "Imagina um cookie perfeito. É esse aqui!",
@@ -18,7 +17,7 @@ const CUTE_PHRASES = [
   "Uma surpresa deliciosa te aguarda aqui...",
   "Cookie assando... Câmera aguardando...",
   "Sou tímido pras câmeras, mas perfeito pro paladar.",
-  "Estou no forno ficando bronzeado pra você...",
+  "Estou no forno ficando bronzeado pra você.",
   "O ingrediente secreto é o carinho (e a manteiga).",
   "Escondidinho na massa, mas pronto pra brilhar.",
   "Se cookie bom não precisasse de foto, eu seria a prova.",
@@ -26,7 +25,7 @@ const CUTE_PHRASES = [
   "Minha foto atrasou, mas a minha fornada tá no ponto!",
   "Aperte o '+' e deixe eu fazer seu dia mais doce.",
   "Dica: Esse sabor não costuma durar muito tempo...",
-  "Coma com os olhos fechados. O sabor é melhor que qualquer foto.",
+  "Coma com os olhos fechados. Sabor incrível.",
   "Aguardando a luz perfeita pra mostrar meu recheio.",
   "Quentinho, macio e (temporariamente) invisível.",
   "Fui devorado na sessão de fotos. Ops!",
@@ -41,33 +40,37 @@ const CUTE_PHRASES = [
 export const ProductCard = ({ product }) => {
   const { addItem } = useCartStore();
 
-  // Garante que a frase seja sorteada 1 vez por carregamento (Refresh da tela),
-  // e diminui a chance de ter duas frases repetidas ao mesmo tempo na tela!
   const randomPhrase = useMemo(() => {
-    // Mistura o ID do cookie com um número aleatório gerado na hora
     const seed = Math.floor(Math.random() * CUTE_PHRASES.length);
     const hash = product.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
     return CUTE_PHRASES[(hash + seed) % CUTE_PHRASES.length];
   }, [product.id]);
 
   return (
-    <Card className="flex flex-col h-full overflow-hidden p-0 border-brand/20 dark:border-gray-800">
-      {/* Imagem ou Frase Fofa */}
-      <div className="h-40 bg-brand-light/30 dark:bg-gray-800 w-full flex items-center justify-center p-6 text-center">
+    <Card className="flex flex-col h-full overflow-hidden p-0 border-brand/20 dark:border-gray-800 rounded-3xl">
+      {/* Imagem ou Frase Fofa com Tracejado */}
+      <div className="h-44 w-full flex items-center justify-center p-4">
         {product.imageUrl ? (
-          <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
+          <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover rounded-2xl" />
         ) : (
-          <p className="font-bold text-yellow-900/60 dark:text-brand-light/50 italic text-sm">
-            "{randomPhrase}"
-          </p>
+          <div className="w-full h-full border-2 border-dashed border-brand/30 dark:border-gray-700 bg-brand-light/10 dark:bg-gray-800/50 rounded-2xl flex flex-col items-center justify-center p-4 text-center">
+            <ImageIcon size={24} className="text-brand-dark/50 dark:text-gray-500 mb-2" />
+            <p className="font-bold text-yellow-900/60 dark:text-brand-light/50 italic text-sm">
+              {randomPhrase}
+            </p>
+          </div>
         )}
       </div>
       
-      <div className="p-5 flex flex-col flex-1 bg-white dark:bg-gray-900">
+      <div className="p-6 pt-2 flex flex-col flex-1 bg-white dark:bg-gray-900">
         <h3 className="font-black text-xl text-gray-800 dark:text-white leading-tight">{product.name}</h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 mb-6 flex-1 leading-relaxed">
-          {product.description}
-        </p>
+        
+        {/* Descrição com fundo redondinho e mais suave */}
+        <div className="bg-gray-50 dark:bg-gray-800/40 p-3 rounded-xl mt-3 mb-6 flex-1">
+          <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+            {product.description}
+          </p>
+        </div>
         
         <div className="flex items-center justify-between mt-auto">
           <span className="text-2xl font-black text-brand-dark dark:text-brand-light">
