@@ -11,18 +11,16 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState(false); // NOVO ESTADO
-  const [lastOrderDetails, setLastOrderDetails] = useState(null); // Guarda pra tela de sucesso
+  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [lastOrderDetails, setLastOrderDetails] = useState(null);
 
   const total = getCartTotal();
 
-  // INTELIGÊNCIA DO CALENDÁRIO (TRAVA DATAS ANTERIORES À FORNADA)
   const [minDate, setMinDate] = useState('');
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     let requiredDate = todayStr;
     items.forEach(item => {
-      // Se não tem estoque E a próxima fornada é no futuro, trava o calendário!
       if ((item.stock || 0) <= 0 && item.nextBatchDate && item.nextBatchDate > requiredDate) {
         requiredDate = item.nextBatchDate;
       }
@@ -57,9 +55,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       setLastOrderDetails({ id: orderId.slice(0,5), name: formData.name, total });
       clearCart();
       setOrderSuccess(true);
-      
-      // Tenta abrir o zap
-      window.open(`https://wa.me/5511952210115?text=${encodeURIComponent(text)}`, '_blank');
+      window.open(`https://wa.me/55${storePhone}?text=${encodeURIComponent(text)}`, '_blank');
     } catch (error) { alert("Erro ao processar."); } 
     finally { setIsSubmitting(false); }
   };
@@ -75,7 +71,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4">
       <div className="bg-white dark:bg-gray-900 w-full max-w-md h-full md:rounded-2xl shadow-2xl flex flex-col relative overflow-hidden">
         
-        {/* TELA DE SUCESSO (Cobre o carrinho quando finaliza) */}
+        {/* TELA DE SUCESSO SEM ASPAS */}
         {orderSuccess ? (
           <div className="absolute inset-0 z-10 bg-white dark:bg-gray-900 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-300">
             <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6">
@@ -91,27 +87,26 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             </div>
 
             <p className="text-xs text-gray-400 italic mb-8">
-              "Se o seu WhatsApp não abriu ou fechou sem querer, não se preocupe! Nós recebemos o seu pedido pelo sistema e entraremos em contato no número que você cadastrou para confirmar."
+              Se o seu WhatsApp não abriu ou fechou sem querer, não se preocupe! Nós recebemos o seu pedido pelo sistema e entraremos em contato no número que você cadastrou para confirmar.
             </p>
 
             <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
           
-          /* TELA NORMAL DO CARRINHO */
+          /* TELA NORMAL DO CARRINHO (FORMS LIMPOS) */
           <>
-            <div className="p-4 flex justify-between items-center border-b dark:border-gray-800">
+            <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800">
               <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800 dark:text-white"><ShoppingBag /> Seu Carrinho</h2>
               <button onClick={onClose} className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full hover:bg-gray-200"><X size={20}/></button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
+            <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900">
               {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => (
-                <div key={item.id} className="flex justify-between items-center border-b dark:border-gray-800 py-4">
+                <div key={item.id} className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 py-4">
                   <div>
                     <p className="font-bold text-gray-800 dark:text-white">{item.quantity}x {item.name}</p>
                     <p className="text-sm text-brand-dark font-black">R$ {item.price.toFixed(2)}</p>
-                    {/* AVISO DE ESTOQUE/FORNADA FUTURA NO CARRINHO */}
                     {(item.stock || 0) <= 0 && item.nextBatchDate && (
                       <p className="text-[10px] bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
                         <CalendarClock size={10}/> Disponível dia: {item.nextBatchDate.split('-').reverse().join('/')}
@@ -123,19 +118,20 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
               ))}
             </div>
 
+            {/* FORMULÁRIO DO CARRINHO COM FUNDO TRANSPARENTE NOS INPUTS */}
             {items.length > 0 && (
-              <form onSubmit={handleCheckout} className="p-4 border-t dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
+              <form onSubmit={handleCheckout} className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
                 <div className="grid grid-cols-2 gap-3 mb-4">
-                  <Input required label="Seu Nome" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="bg-white dark:bg-gray-900" />
-                  <Input required label="WhatsApp" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="bg-white dark:bg-gray-900" />
-                  <Input label="Quem te indicou?" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} placeholder="Nome da pessoa" className="bg-white dark:bg-gray-900" />
+                  <Input required label="Seu Nome" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="bg-transparent" />
+                  <Input required label="WhatsApp" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="bg-transparent" />
+                  <Input label="Quem te indicou?" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} placeholder="Nome da pessoa" className="bg-transparent" />
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Data Desejada</label>
-                    <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-brand" />
+                    <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-brand" />
                   </div>
                 </div>
                 
-                <div className="mb-4 bg-white dark:bg-gray-900 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
+                <div className="mb-4 bg-gray-50 dark:bg-gray-800 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
                   <div className="flex gap-4 mb-3">
                     <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-4 h-4" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData({...formData, deliveryType: 'retirada'})} /> Retirar</label>
                     <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-4 h-4" checked={formData.deliveryType === 'entrega'} onChange={() => setFormData({...formData, deliveryType: 'entrega'})} /> Receber</label>
@@ -147,6 +143,8 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                     <p className="text-xs text-orange-700 bg-orange-50 dark:bg-orange-900/20 dark:text-orange-300 p-2 rounded flex items-start gap-1"><Info size={14} className="shrink-0 mt-0.5" /> <span>Poderá ser cobrada uma taxa de <strong>ATÉ R$ 2,00</strong>. Atendo entre os bairros Bela Vista e Vila Alemã.</span></p>
                   )}
                 </div>
+
+                <p className="text-[11px] text-gray-500 text-center italic mb-4">⚠️ A confirmação do pedido será sempre pelo WhatsApp, mediante o meu aval.</p>
 
                 <div className="flex justify-between items-center mb-4 text-xl font-black text-gray-800 dark:text-white">
                   <span>Total Estimado:</span><span className="text-brand-dark">R$ {total.toFixed(2)}</span>
