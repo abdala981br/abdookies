@@ -1,11 +1,13 @@
 import { useState, useCallback } from 'react';
-import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../services/firebase';
 
 export const useStorefront = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
-  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; // <-- MANTENHA O SEU UID AQUI COMO VOCÊ FEZ ANTES!
+  
+  // SEU UID AQUI:
+  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; 
 
   const fetchActiveProducts = useCallback(async () => {
     if (!adminUid) return;
@@ -19,28 +21,46 @@ export const useStorefront = () => {
     } finally {
       setLoading(false);
     }
-  }, [adminUid]);
+  }, []);
 
   const submitOnlineOrder = async (orderData) => {
     try {
+      // 1. Salva o pedido na fila
       const orderRef = await addDoc(collection(db, "online_orders"), {
         ...orderData, adminUid, status: 'pending', createdAt: serverTimestamp()
       });
+
+      // 2. MAGIA: Dá baixa automática no estoque do Catálogo!
+      const items = orderData.items || [];
+      const stockPromises = items.map(async (item) => {
+        if (!item.id) return;
+        const prodRef = doc(db, `admins/${adminUid}/products`, item.id);
+        const prodSnap = await getDoc(prodRef);
+        
+        if (prodSnap.exists()) {
+          const currentStock = prodSnap.data().stock || 0;
+          // Subtrai o que foi comprado. Nunca deixa ficar negativo (Se a pessoa comprar mais do que tem, fica 0)
+          const newStock = Math.max(0, currentStock - item.quantity);
+          return updateDoc(prodRef, { stock: newStock });
+        }
+      });
+      
+      await Promise.all(stockPromises); // Espera todas as baixas concluírem
       return orderRef.id;
-    } catch (error) { throw error; }
+
+    } catch (error) { 
+      console.error("Erro ao fechar pedido:", error);
+      throw error; 
+    }
   };
 
-  // NOVA FUNÇÃO: Enviar Ideia/Feedback
   const submitIdea = async (ideaData) => {
     try {
       await addDoc(collection(db, `admins/${adminUid}/ideas`), {
-        ...ideaData,
-        upvotes: 1, // Começa com 1 voto (do próprio autor)
-        createdAt: serverTimestamp()
+        ...ideaData, upvotes: 1, createdAt: serverTimestamp()
       });
       return true;
     } catch (error) {
-      console.error("Erro ao enviar ideia:", error);
       return false;
     }
   };
