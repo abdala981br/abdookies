@@ -179,7 +179,7 @@ export const Storefront = () => {
                     disabled={isSubmittingIdea} 
                     className="relative z-50 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-black flex items-center justify-center transition-all shadow-xl cursor-pointer w-full"
                     style={{ WebkitTapHighlightColor: 'transparent' }} // Remove o bug de clique fantasma do Safari/iOS>
-                    {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
+                    {isSubmittingIdea...? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
                 </form>
 
