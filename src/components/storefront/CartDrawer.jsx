@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake } from 'lucide-react';
+import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake, Minus, Plus } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { useCartStore } from '../../hooks/useCartStore';
 import { useStorefront } from '../../hooks/useStorefront';
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
-  const { items, removeItem, getCartTotal, clearCart } = useCartStore();
+  // ADICIONAMOS A FUNÇÃO ADDITEM AQUI TAMBÉM
+  const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
   const { submitOnlineOrder } = useStorefront();
   
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '' });
@@ -21,30 +22,20 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
   useEffect(() => {
-    const todayObj = new Date();
-    const todayStr = todayObj.toISOString().split('T')[0];
-    
-    // Configuração Padrão (Tudo Pronta Entrega) -> De hoje até +5 dias
+    const todayStr = new Date().toISOString().split('T')[0];
     let requiredMinDate = todayStr; 
     let requiredMaxDateObj = new Date();
     requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
-    
     let outOfStockFound = false;
 
-    // Vasculha o carrinho
     items.forEach(item => {
-      // Se for um item de "Sob Encomenda" (Sem a flag mágica isReadyToGo)
       if (!item.isReadyToGo) {
         outOfStockFound = true;
-        
-        // O mínimo de antecedência pula pra 7 DIAS!
         const sevenDaysObj = new Date();
         sevenDaysObj.setDate(sevenDaysObj.getDate() + 7);
         const sevenDaysStr = sevenDaysObj.toISOString().split('T')[0];
         
         if (requiredMinDate < sevenDaysStr) requiredMinDate = sevenDaysStr;
-
-        // E o máximo pula pra 14 dias
         requiredMaxDateObj = new Date();
         requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 14);
       }
@@ -54,7 +45,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setMinDate(requiredMinDate);
     setMaxDate(requiredMaxDateObj.toISOString().split('T')[0]);
     
-    // Se a data já preenchida estiver fora do range, zera.
     if (formData.date && (formData.date < requiredMinDate || formData.date > requiredMaxDateObj.toISOString().split('T')[0])) {
       setFormData({ ...formData, date: '' });
     }
@@ -92,6 +82,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     onClose();
   };
 
+  // FUNÇÃO NOVA PARA O BOTÃO DE MENOS (-)
+  const decreaseQuantity = (item) => {
+    if (item.quantity > 1) addItem(item, -1); // Subtrai 1 se tiver mais que 1
+    else removeItem(item.id); // Lixo se chegar a 0
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -103,59 +99,61 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6"><HeartHandshake size={40} /></div>
             <h2 className="text-2xl font-black text-gray-800 dark:text-white mb-2">Pedido Recebido, {lastOrderDetails?.name}!</h2>
             <p className="text-gray-500 dark:text-gray-400 mb-8">Sua fornada está garantida na nossa lista de produção.</p>
-            
             <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl w-full mb-8 border border-gray-100 dark:border-gray-700">
               <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1">Resumo da Solicitação</p>
               <div className="flex justify-between text-sm text-gray-500 mb-1"><span>Pedido:</span><span className="font-bold">#{lastOrderDetails?.id}</span></div>
               <div className="flex justify-between text-sm text-gray-500"><span>Valor Estimado:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
             </div>
-
             <p className="text-xs text-gray-400 italic mb-8 px-2">Se o seu WhatsApp não abriu ou fechou sem querer, não se preocupe! Nós recebemos o seu pedido pelo sistema e entraremos em contato no número que você cadastrou para confirmar.</p>
             <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
           
           <>
-            <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800">
+            <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
               <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800 dark:text-white"><ShoppingBag /> Seu Carrinho</h2>
               <button onClick={onClose} className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full hover:bg-gray-200"><X size={20}/></button>
             </div>
 
+            {/* O CARRINHO AGORA TEM BOTÕES DE + E - PARA CADA ITEM! */}
             <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900">
               {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => (
-                <div key={item.id} className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 py-4">
-                  <div>
-                    <p className="font-bold text-gray-800 dark:text-white">{item.quantity}x {item.name}</p>
-                    <p className="text-sm text-brand-dark font-black">R$ {item.price.toFixed(2)}</p>
-                    
-                    {/* AVISOS VISUAIS INTELIGENTES NO CARRINHO */}
-                    {item.isReadyToGo ? (
-                      <p className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded mt-1 inline-flex items-center font-bold">
-                        ✅ Pronta Entrega
-                      </p>
-                    ) : (
-                      <p className="text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
-                        <CalendarClock size={10}/> Sob Encomenda
-                      </p>
-                    )}
+                <div key={item.id} className="flex flex-col border-b border-gray-100 dark:border-gray-800 py-4 gap-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-bold text-gray-800 dark:text-white text-lg">{item.name}</p>
+                      <p className="text-sm text-brand-dark font-black">R$ {item.price.toFixed(2)}</p>
+                      
+                      {item.isReadyToGo ? (
+                        <p className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded mt-1 inline-flex items-center font-bold">✅ Pronta Entrega</p>
+                      ) : (
+                        <p className="text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold"><CalendarClock size={10}/> Sob Encomenda</p>
+                      )}
+                    </div>
                   </div>
-                  <button onClick={() => removeItem(item.id)} className="text-red-400 hover:text-red-600 p-2"><Trash2 size={18}/></button>
+
+                  <div className="flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 p-2 rounded-lg border border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center gap-3">
+                      <button onClick={() => decreaseQuantity(item)} className="p-1.5 bg-white dark:bg-gray-700 rounded-md text-gray-600 dark:text-gray-300 shadow-sm border border-gray-200 dark:border-gray-600 hover:text-brand"><Minus size={14}/></button>
+                      <span className="font-black text-gray-800 dark:text-white min-w-[20px] text-center">{item.quantity}</span>
+                      <button onClick={() => addItem(item, 1)} className="p-1.5 bg-white dark:bg-gray-700 rounded-md text-gray-600 dark:text-gray-300 shadow-sm border border-gray-200 dark:border-gray-600 hover:text-brand"><Plus size={14}/></button>
+                    </div>
+                    <span className="font-black text-gray-800 dark:text-white">R$ {(item.price * item.quantity).toFixed(2)}</span>
+                  </div>
                 </div>
               ))}
             </div>
 
             {items.length > 0 && (
-              <form onSubmit={handleCheckout} className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
+              <form onSubmit={handleCheckout} className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
                 <div className="grid grid-cols-2 gap-3 mb-4">
                   <Input required label="Seu Nome" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="bg-transparent" />
-                  <Input required label="WhatsApp" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="bg-transparent" />
-                  <Input label="Quem te indicou?" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} placeholder="Nome da pessoa" className="bg-transparent" />
-                  
-                  {/* DATA INTELIGENTE HÍBRIDA */}
+                  <Input required label="WhatsApp" type="tel" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="bg-transparent" />
+                  <Input label="Quem indicou?" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} placeholder="Nome (Opcional)" className="bg-transparent" />
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Data Desejada</label>
                     <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-brand" />
-                    {hasOutOfStock && <span className="text-[9px] text-orange-500 font-bold mt-1">Itens sob encomenda exigem prazo maior!</span>}
+                    {hasOutOfStock && <span className="text-[9px] text-orange-500 font-bold mt-1 leading-tight">Itens sob encomenda exigem prazo maior!</span>}
                   </div>
                 </div>
                 
@@ -164,15 +162,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                     <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-4 h-4" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData({...formData, deliveryType: 'retirada'})} /> Retirar</label>
                     <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-4 h-4" checked={formData.deliveryType === 'entrega'} onChange={() => setFormData({...formData, deliveryType: 'entrega'})} /> Receber</label>
                   </div>
-                  
                   {formData.deliveryType === 'retirada' ? (
                     <p className="text-xs text-blue-700 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-300 p-2 rounded flex items-start gap-1"><Info size={14} className="shrink-0 mt-0.5" /> <strong>Local:</strong> Retirada na UNESP.</p>
                   ) : (
                     <p className="text-xs text-orange-700 bg-orange-50 dark:bg-orange-900/20 dark:text-orange-300 p-2 rounded flex items-start gap-1"><Info size={14} className="shrink-0 mt-0.5" /> <span>Poderá ser cobrada uma taxa de <strong>ATÉ R$ 2,00</strong>. Atendo entre os bairros Bela Vista e Vila Alemã.</span></p>
                   )}
                 </div>
-
-                <p className="text-xs text-gray-500 text-center italic mb-4 px-2">Lembre-se: O pedido só é válido após a nossa confirmação pelo WhatsApp. Vamos acertar os últimos detalhes por lá! </p>
 
                 <div className="flex justify-between items-center mb-4 text-xl font-black text-gray-800 dark:text-white">
                   <span>Total Estimado:</span><span className="text-brand-dark">R$ {total.toFixed(2)}</span>
