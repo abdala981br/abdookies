@@ -16,12 +16,22 @@ export const useOperations = () => {
     try {
       const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", adminUid));
       const qManual = query(collection(db, `admins/${adminUid}/reservations`), where("status", "==", "pending"));
+      
       const snapOnline = await getDocs(qOnline);
       const snapManual = await getDocs(qManual);
-      const allOrders = [
+      
+      let allOrders = [
         ...snapOnline.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'online' })),
         ...snapManual.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'manual' }))
       ];
+      
+      // ORDENAÇÃO INTELIGENTE: O que é para hoje aparece no topo!
+      allOrders = allOrders.sort((a, b) => {
+        const dateA = a.customerInfo?.date || a.date || '9999-12-31';
+        const dateB = b.customerInfo?.date || b.date || '9999-12-31';
+        return dateA.localeCompare(dateB);
+      });
+
       setPendingOrders(allOrders);
     } catch (error) { console.error(error); } 
     finally { setLoading(false); }
