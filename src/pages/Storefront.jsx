@@ -37,7 +37,7 @@ export const Storefront = () => {
   const handleIdeaSubmit = async (e) => {
     e.preventDefault();
     if (!ideaForm.name.trim() || !ideaForm.text.trim()) {
-      return alert("Por favor, preencha o seu nome e a sua mensagem! 🍪");
+      return alert("Por favor, preencha o seu nome e a sua mensagem!");
     }
 
     setIsSubmittingIdea(true);
@@ -121,8 +121,8 @@ export const Storefront = () => {
               <div className="space-y-3 text-gray-800 dark:text-gray-200">
                 <p>Nós amamos quando você espalha a palavra sobre os nossos cookies! Por isso, criamos recompensas:</p>
                 <ul className="list-disc list-inside space-y-2 ml-2 font-medium">
-                  <li><strong>2 Indicações + 1 Compra Sua:</strong> Você ganha 1 Mini Cookie de brinde! 🍪</li>
-                  <li><strong>5 Indicações + 1 Compra Sua:</strong> Você ganha 1 Cookie Grande de brinde! 🍪🍪</li>
+                  <li><strong>2 Indicações + 1 Compra Sua:</strong> Você ganha 1 Mini Cookie de brinde! z</li>
+                  <li><strong>5 Indicações + 1 Compra Sua:</strong> Você ganha 1 Cookie Grande de brinde! </li>
                 </ul>
                 <p className="text-sm mt-4 italic text-gray-600 dark:text-gray-400">Basta a pessoa colocar o seu nome no campo "Quem te indicou?" na hora da compra dela.</p>
               </div>
