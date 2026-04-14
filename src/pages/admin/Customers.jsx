@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity } from 'lucide-react';
+import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
