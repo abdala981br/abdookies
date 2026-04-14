@@ -17,52 +17,53 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const total = getCartTotal();
 
   const [minDate, setMinDate] = useState('');
+  const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
   useEffect(() => {
     const todayObj = new Date();
     const todayStr = todayObj.toISOString().split('T')[0];
     
-    let requiredDate = todayStr;
+    // Configuração Padrão (Tudo Pronta Entrega) -> De hoje até +5 dias
+    let requiredMinDate = todayStr; 
+    let requiredMaxDateObj = new Date();
+    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
+    
     let outOfStockFound = false;
 
+    // Vasculha o carrinho
     items.forEach(item => {
-      const stock = item.stock || 0;
-      
-      if (stock <= 0) {
+      // Se for um item de "Sob Encomenda" (Sem a flag mágica isReadyToGo)
+      if (!item.isReadyToGo) {
         outOfStockFound = true;
         
-        // 1. Se tem fornada cadastrada pra depois da data exigida, a data exigida vira a fornada!
-        if (item.nextBatchDate && item.nextBatchDate > requiredDate) {
-          requiredDate = item.nextBatchDate;
-        } 
-        // 2. REGRA NOVA: Se NÃO tem fornada cadastrada, o prazo padrão vira 7 DIAS PRA FRENTE!
-        else if (!item.nextBatchDate || item.nextBatchDate <= todayStr) {
-          const sevenDaysObj = new Date();
-          sevenDaysObj.setDate(sevenDaysObj.getDate() + 7);
-          const sevenDaysStr = sevenDaysObj.toISOString().split('T')[0];
-          
-          if (requiredDate < sevenDaysStr) {
-            requiredDate = sevenDaysStr;
-          }
-        }
+        // O mínimo de antecedência pula pra 7 DIAS!
+        const sevenDaysObj = new Date();
+        sevenDaysObj.setDate(sevenDaysObj.getDate() + 7);
+        const sevenDaysStr = sevenDaysObj.toISOString().split('T')[0];
+        
+        if (requiredMinDate < sevenDaysStr) requiredMinDate = sevenDaysStr;
+
+        // E o máximo pula pra 14 dias
+        requiredMaxDateObj = new Date();
+        requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 14);
       }
     });
 
     setHasOutOfStock(outOfStockFound);
-    setMinDate(requiredDate);
+    setMinDate(requiredMinDate);
+    setMaxDate(requiredMaxDateObj.toISOString().split('T')[0]);
     
-    if (formData.date && formData.date < requiredDate) setFormData({ ...formData, date: '' });
+    // Se a data já preenchida estiver fora do range, zera.
+    if (formData.date && (formData.date < requiredMinDate || formData.date > requiredMaxDateObj.toISOString().split('T')[0])) {
+      setFormData({ ...formData, date: '' });
+    }
   }, [items, formData.date]);
-
-  const maxDateObj = new Date();
-  maxDateObj.setDate(maxDateObj.getDate() + 30); // Limite estendido pra 1 mês de agendamento
-  const maxDate = maxDateObj.toISOString().split('T')[0];
 
   const handleCheckout = async (e) => {
     e.preventDefault();
     if (items.length === 0) return;
-    if (formData.date < minDate) return alert(`A data mínima para estes produtos é dia ${minDate.split('-').reverse().join('/')}.`);
+    if (formData.date < minDate || formData.date > maxDate) return alert(`A data escolhida é inválida para este pedido. A janela permitida é de ${minDate.split('-').reverse().join('/')} a ${maxDate.split('-').reverse().join('/')}.`);
     
     setIsSubmitting(true);
     try {
@@ -75,7 +76,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       if (formData.referredBy) text += `*Indicado por:* ${formData.referredBy}\n`;
       text += `*Tipo:* ${formData.deliveryType.toUpperCase()} para o dia ${formData.date.split('-').reverse().join('/')}\n\n`;
       text += `*ITENS:*\n`;
-      items.forEach(i => { text += `• ${i.quantity}x ${i.name} - R$ ${(i.price * i.quantity).toFixed(2)}\n`; });
+      items.forEach(i => { text += `• ${i.quantity}x ${i.name} ${i.isReadyToGo ? '(Pronta Entrega)' : '(Encomenda)'} - R$ ${(i.price * i.quantity).toFixed(2)}\n`; });
       text += `\n*TOTAL ESTIMADO: R$ ${total.toFixed(2)}*`;
 
       setLastOrderDetails({ id: orderId.slice(0,5), name: formData.name, total });
@@ -121,35 +122,26 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900">
-              {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => {
-                
-                const todayStr = new Date().toISOString().split('T')[0];
-                const isFutureBatch = item.nextBatchDate && item.nextBatchDate > todayStr;
-                const hasStock = (item.stock || 0) > 0;
-
-                return (
+              {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => (
                 <div key={item.id} className="flex justify-between items-center border-b border-gray-100 dark:border-gray-800 py-4">
                   <div>
                     <p className="font-bold text-gray-800 dark:text-white">{item.quantity}x {item.name}</p>
                     <p className="text-sm text-brand-dark font-black">R$ {item.price.toFixed(2)}</p>
                     
-                    {isFutureBatch ? (
-                      <p className="text-[10px] bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
-                        <CalendarClock size={10}/> Agendado p/: {item.nextBatchDate.split('-').reverse().join('/')}
-                      </p>
-                    ) : hasStock ? (
+                    {/* AVISOS VISUAIS INTELIGENTES NO CARRINHO */}
+                    {item.isReadyToGo ? (
                       <p className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded mt-1 inline-flex items-center font-bold">
                         ✅ Pronta Entrega
                       </p>
                     ) : (
                       <p className="text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-2 py-0.5 rounded mt-1 inline-flex items-center gap-1 font-bold">
-                        <CalendarClock size={10}/> Prazo Prod: Mín. 7 Dias
+                        <CalendarClock size={10}/> Sob Encomenda
                       </p>
                     )}
                   </div>
                   <button onClick={() => removeItem(item.id)} className="text-red-400 hover:text-red-600 p-2"><Trash2 size={18}/></button>
                 </div>
-              )})}
+              ))}
             </div>
 
             {items.length > 0 && (
@@ -158,10 +150,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   <Input required label="Seu Nome" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="bg-transparent" />
                   <Input required label="WhatsApp" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="bg-transparent" />
                   <Input label="Quem te indicou?" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} placeholder="Nome da pessoa" className="bg-transparent" />
+                  
+                  {/* DATA INTELIGENTE HÍBRIDA */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Data Desejada</label>
                     <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-brand" />
-                    {hasOutOfStock && <span className="text-[9px] text-orange-500 font-bold mt-1">Itens sob encomenda. Data limitada!</span>}
+                    {hasOutOfStock && <span className="text-[9px] text-orange-500 font-bold mt-1">Itens sob encomenda exigem prazo maior!</span>}
                   </div>
                 </div>
                 
@@ -178,7 +172,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-500 text-center italic mb-4 px-2">Lembre-se: O pedido só é válido após a nossa confirmação pelo WhatsApp. Vamos acertar os últimos detalhes por lá!</p>
+                <p className="text-xs text-gray-500 text-center italic mb-4 px-2">Lembre-se: O pedido só é válido após a nossa confirmação pelo WhatsApp. Vamos acertar os últimos detalhes por lá! </p>
 
                 <div className="flex justify-between items-center mb-4 text-xl font-black text-gray-800 dark:text-white">
                   <span>Total Estimado:</span><span className="text-brand-dark">R$ {total.toFixed(2)}</span>
