@@ -5,9 +5,8 @@ import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
 import { ProductCard } from '../components/storefront/ProductCard';
 import { CartDrawer } from '../components/storefront/CartDrawer';
-import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
+import { Input } from '../components/ui/Input';
 
 export const Storefront = () => {
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
@@ -15,44 +14,57 @@ export const Storefront = () => {
   const { items } = useCartStore();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('menu');
+  
   const [ideaForm, setIdeaForm] = useState({ name: '', type: 'sabor', text: '', canPublish: true });
   const [isSubmittingIdea, setIsSubmittingIdea] = useState(false);
+  
+  // ESTADO DA ANIMAÇÃO DO CARRINHO
+  const [wiggle, setWiggle] = useState(false);
 
-  useEffect(() => { 
-    fetchActiveProducts(); 
-    fetchPendingOrders(); 
-  }, [fetchActiveProducts, fetchPendingOrders]);
+  useEffect(() => { fetchActiveProducts(); fetchPendingOrders(); }, [fetchActiveProducts, fetchPendingOrders]);
 
+  const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
+
+  // SEMPRE QUE A QUANTIDADE TOTAL DE ITENS MUDAR (COMPRAR ALGO), TOCA A ANIMAÇÃO!
+  useEffect(() => {
+    if (totalItems > 0) {
+      setWiggle(true);
+      setTimeout(() => setWiggle(false), 500); // Treme a sacola por meio segundo
+    }
+  }, [totalItems]);
+
+  // FUNÇÃO DE FEEDBACK CONSERTADA PARA TODOS OS NAVEGADORES
   const handleIdeaSubmit = async (e) => {
     e.preventDefault();
+    if (!ideaForm.name.trim() || !ideaForm.text.trim()) {
+      return alert("Por favor, preencha o seu nome e a sua mensagem! 🍪");
+    }
+
     setIsSubmittingIdea(true);
     const success = await submitIdea(ideaForm);
     setIsSubmittingIdea(false);
     if (success) {
       alert("Sua mensagem foi enviada com sucesso! Muito obrigado ❤️");
       setIdeaForm({ name: '', type: 'sabor', text: '', canPublish: true });
+    } else {
+      alert("Erro ao enviar mensagem. Tente novamente!");
     }
   };
 
-  const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
-
-  // A MATEMÁTICA DO ESTOQUE LIVRE
   const getReservedCount = (productName) => {
     let count = 0;
-    pendingOrders.forEach(order => {
-      if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; });
-    });
+    pendingOrders.forEach(order => { if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; }); });
     return count;
   };
   
-  // Pronta Entrega: Apenas quem tem estoque físico sobrando hoje!
+  const todayStr = new Date().toISOString().split('T')[0];
+  
   const readyToGo = products.filter(p => {
     const reserved = getReservedCount(p.name);
     const availableStock = (p.stock || 0) - reserved;
-    return availableStock > 0;
+    return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
   });
   
-  // Sob Encomenda: TODOS os produtos da loja! (Sempre disponíveis para o futuro)
   const toOrder = products;
 
   return (
@@ -60,49 +72,40 @@ export const Storefront = () => {
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <h1 className="text-2xl font-black text-brand-dark dark:text-brand">Abdookies.</h1>
-          <button onClick={() => setIsCartOpen(true)} className="relative p-2 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-gray-200">
+          
+          {/* BOTÃO DA SACOLA COM ANIMAÇÃO "WIGGLE" */}
+          <button 
+            onClick={() => setIsCartOpen(true)} 
+            className={`relative p-2 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-gray-200 transition-all ${wiggle ? 'scale-125 rotate-12 text-brand-dark' : 'scale-100 text-gray-800 dark:text-white'}`}
+          >
             <ShoppingBag size={24} />
-            {totalItems > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full">{totalItems}</span>}
+            {totalItems > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full shadow-lg">{totalItems}</span>}
           </button>
         </div>
         <div className="max-w-5xl mx-auto px-4 flex gap-4 mt-2">
-          <button onClick={() => setActiveTab('menu')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'menu' ? 'text-brand-dark dark:text-brand border-b-2 border-brand-dark dark:border-brand' : 'text-gray-400 dark:text-gray-500'}`}>
-            <LayoutList size={18} /> Cardápio
-          </button>
-          <button onClick={() => setActiveTab('mural')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'mural' ? 'text-brand-dark dark:text-brand border-b-2 border-brand-dark dark:border-brand' : 'text-gray-400 dark:text-gray-500'}`}>
-            <MessageSquareHeart size={18} /> Mural da Comunidade
-          </button>
+          <button onClick={() => setActiveTab('menu')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'menu' ? 'text-brand-dark dark:text-brand border-b-2 border-brand-dark dark:border-brand' : 'text-gray-400 dark:text-gray-500'}`}><LayoutList size={18} /> Cardápio</button>
+          <button onClick={() => setActiveTab('mural')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'mural' ? 'text-brand-dark dark:text-brand border-b-2 border-brand-dark dark:border-brand' : 'text-gray-400 dark:text-gray-500'}`}><MessageSquareHeart size={18} /> Mural da Comunidade</button>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-8">
-        
         {activeTab === 'menu' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
             {loading ? <p className="text-gray-500">Carregando fornadas...</p> : products.length === 0 ? <p className="text-gray-500">Nenhum cookie disponível no momento.</p> : (
               <>
-                {/* SESSÃO 1: PRONTA ENTREGA (SÓ APARECE SE TIVER ESTOQUE) */}
                 {readyToGo.length > 0 && (
                   <div className="bg-green-50 dark:bg-green-900/10 p-6 rounded-2xl border border-green-200 dark:border-green-900/30">
-                    <h2 className="text-2xl font-black mb-2 text-green-600 dark:text-green-500 flex items-center gap-2">
-                      <Zap size={24} /> Pronta Entrega
-                    </h2>
+                    <h2 className="text-2xl font-black mb-2 text-green-600 dark:text-green-500 flex items-center gap-2"><Zap size={24} /> Pronta Entrega</h2>
                     <p className="text-sm text-green-800/70 dark:text-green-400 mb-6">Poucas unidades disponíveis para hoje! Corra antes que acabe.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {/* Passamos uma flag especial "isReadyToGo" pro Card saber que é o lote de hoje */}
                       {readyToGo.map(p => <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true}} />)}
                     </div>
                   </div>
                 )}
-
-                {/* SESSÃO 2: SOB ENCOMENDA (TODO O CATÁLOGO) */}
                 <div>
-                  <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2">
-                    <CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio Completo)
-                  </h2>
+                  <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2"><CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio)</h2>
                   <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para a próxima semana.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Aqui não passa a flag, então o Card sabe que é encomenda futura */}
                     {toOrder.map(p => <ProductCard key={`order-${p.id}`} product={p} />)}
                   </div>
                 </div>
@@ -111,7 +114,6 @@ export const Storefront = () => {
           </div>
         )}
 
-        {/* ... [MURAL DE COMUNIDADE CONTINUA IGUAL] ... */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30">
@@ -133,10 +135,13 @@ export const Storefront = () => {
                   <p className="text-sm text-gray-500 font-medium leading-relaxed">Em breve teremos atualizações sobre os nossos novos eventos! Fique de olho e prepare-se para mais surpresas doces.</p>
                 </div>
               </Card>
+
               <Card className="border-t-4 border-blue-500">
                 <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><Send /> Caixa de Ideias e Feedbacks</h2>
-                <form onSubmit={handleIdeaSubmit} className="flex flex-col gap-4">
-                  <Input required label="Seu Nome (ou apelido)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
+                
+                {/* FORMULÁRIO BLINDADO (Ação direto no botão) */}
+                <form className="flex flex-col gap-4">
+                  <Input label="Seu Nome (ou apelido)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que quer enviar?</label>
                     <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" value={ideaForm.type} onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}>
@@ -147,17 +152,19 @@ export const Storefront = () => {
                   </div>
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagem</label>
-                    <textarea required rows={4} className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} />
+                    <textarea rows={4} className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} />
                   </div>
                   {ideaForm.type === 'feedback' && (
                     <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
                       <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="text-brand rounded w-5 h-5" /> Pode publicar?
                     </label>
                   )}
-                  <Button type="submit" disabled={isSubmittingIdea} className="mt-2 h-12 text-lg bg-blue-600 hover:bg-blue-700 text-white">
+                  {/* BOTÃO COM ONCLICK DIRETO (Ignora bugs de Samsung Internet) */}
+                  <button type="button" onClick={handleIdeaSubmit} disabled={isSubmittingIdea} className="mt-2 h-12 text-lg bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex items-center justify-center transition-colors">
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
-                  </Button>
+                  </button>
                 </form>
+
               </Card>
             </div>
           </div>
