@@ -87,8 +87,8 @@ export const Storefront = () => {
           </button>
         </div>
         <div className="max-w-5xl mx-auto px-4 flex gap-4 mt-2">
-          <button onClick={() => setActiveTab('menu')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'menu' ? 'text-brand-dark dark:text-brand border-b-2 border-brand-dark dark:border-brand' : 'text-gray-400 dark:text-gray-500'}`}><LayoutList size={18} /> Cardápio</button>
-          <button onClick={() => setActiveTab('mural')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'mural' ? 'text-brand-dark dark:text-brand border-b-2 border-brand-dark dark:border-brand' : 'text-gray-400 dark:text-gray-500'}`}><MessageSquareHeart size={18} /> Mural da Comunidade</button>
+          <button onClick={() => setActiveTab('menu')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'menu' ? 'text-brand-dark dark:text-brand border-b-2 border-brand' : 'text-gray-500'}`}>
+          <button onClick={() => setActiveTab('mural')} className={`pb-3 font-bold flex items-center gap-2 transition-colors ${activeTab === 'mural' ? 'text-brand-dark dark:text-brand border-b-2 border-brand' : 'text-gray-500'}`}>
         </div>
       </header>
 
@@ -152,16 +152,16 @@ export const Storefront = () => {
                   
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que quer enviar?</label>
-                    <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" value={ideaForm.type} onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}>
-                      <option value="sabor">💡 Nova ideia de Sabor</option>
-                      <option value="produto">📦 Nova ideia de Produto</option>
-                      <option value="feedback">🗣️ Feedback / Avaliação</option>
+                    <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand">
+                      <option value="sabor"> Nova ideia de Sabor</option>
+                      <option value="produto"> Nova ideia de Produto</option>
+                      <option value="feedback"> Feedback / Avaliação</option>
                     </select>
                   </div>
                   
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagem</label>
-                    <textarea rows={4} className="p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:ring-brand" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} />
+                    <textarea required rows={4} className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand"></textarea>
                   </div>
                   
                   {ideaForm.type === 'feedback' && (
