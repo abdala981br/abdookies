@@ -148,35 +148,67 @@ export const Storefront = () => {
                 </div>
               </Card>
 
+              {/* CAIXA DE IDEIAS E FEEDBACKS (SEM TAG FORM PARA EVITAR BUGS DE NAVEGADORES) */}
               <Card className="border-t-4 border-blue-500 rounded-2xl">
-                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><Send /> Caixa de Ideias e Feedbacks</h2>
-                <form className="flex flex-col gap-4">
-                  <Input label="Seu Nome (ou apelido)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
+                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
+                  <Send /> Caixa de Ideias e Feedbacks
+                </h2>
+                
+                {/* Agora é só uma <div>, não mais um <form> */}
+                <div className="flex flex-col gap-4">
+                  
+                  <Input 
+                    label="Seu Nome (ou apelido)" 
+                    value={ideaForm.name} 
+                    onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} 
+                  />
                   
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que quer enviar?</label>
-                    <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all" value={ideaForm.type} onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}>
-                      <option value="sabor"> Nova ideia de Sabor</option>
-                      <option value="produto"> Nova ideia de Produto</option>
-                      <option value="feedback"> Feedback / Avaliação</option>
+                    <select 
+                      className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all cursor-pointer" 
+                      value={ideaForm.type} 
+                      onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}
+                    >
+                      <option value="sabor">💡 Nova ideia de Sabor</option>
+                      <option value="produto">📦 Nova ideia de Produto</option>
+                      <option value="feedback">🗣️ Feedback / Avaliação</option>
                     </select>
                   </div>
                   
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagem</label>
-                    <textarea rows={4} className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} />
+                    <textarea 
+                      rows={4} 
+                      className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none" 
+                      placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} 
+                      value={ideaForm.text} 
+                      onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} 
+                    />
                   </div>
                   
                   {ideaForm.type === 'feedback' && (
                     <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
-                      <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="w-4 h-4 text-brand rounded cursor-pointer" /> Pode publicar?
+                      <input 
+                        type="checkbox" 
+                        checked={ideaForm.canPublish} 
+                        onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} 
+                        className="w-5 h-5 text-brand rounded cursor-pointer" 
+                      /> Pode publicar?
                     </label>
                   )}
                   
-                  <button type="button" onClick={handleIdeaSubmit} disabled={isSubmittingIdea} className="mt-4 h-12 text-lg bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-black flex items-center justify-center transition-all shadow-xl cursor-pointer w-full relative z-50">
+                  {/* Botão de envio livre de amarras HTML */}
+                  <button 
+                    onClick={handleIdeaSubmit} 
+                    disabled={isSubmittingIdea} 
+                    className="mt-4 h-12 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-black flex items-center justify-center transition-all shadow-xl cursor-pointer w-full"
+                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                  >
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
-                </form>
+                  
+                </div>
               </Card>
             </div>
           </div>
