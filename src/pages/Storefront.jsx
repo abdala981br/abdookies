@@ -87,11 +87,11 @@ export const Storefront = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <Card>
                 <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
-                  <CalendarClock /> Eventos & Novidades
+                  <CalendarClock className="text-brand-dark" /> Eventos & Novidades
                 </h2>
-                <div className="bg-gray-100 dark:bg-gray-800 p-6 rounded-xl text-center border-2 border-dashed border-gray-300 dark:border-gray-700">
-                  <p className="font-bold text-gray-500 dark:text-gray-400 mb-2">Grandes coisas estão por vir...</p>
-                  <p className="text-sm text-gray-400 dark:text-gray-500">Em breve teremos atualizações de novos pontos de venda e eventos universitários. Fique de olho!</p>
+                <div className="bg-brand-light/10 dark:bg-gray-800 p-6 rounded-xl text-center border-2 border-dashed border-brand/30 dark:border-gray-700 h-full flex flex-col justify-center">
+                  <p className="font-black text-xl text-gray-700 dark:text-gray-300 mb-2">Grandes coisas estão por vir...</p>
+                  <p className="text-sm text-gray-500 font-medium leading-relaxed">Em breve teremos atualizações sobre os nossos novos eventos! Fique de olho e prepare-se para mais surpresas doces.</p>
                 </div>
               </Card>
 
