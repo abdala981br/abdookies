@@ -136,12 +136,12 @@ export const Storefront = () => {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm text-gray-500 mb-1">Ao atingir 2 amigos diferentes que compraram pela primeira vez indicando seu nome:</p>
+                  <p className="text-sm text-gray-500 mb-1">Indique 2 amigos (válido na 1ª compra deles):</p>
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Mini Cookie</p>
                 </div>
                 
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm text-gray-500 mb-1">E ao atingir 5 amigos diferentes indicando seu nome:</p>
+                  <p className="text-sm text-gray-500 mb-1">E ao indicar 5 amigos (válido na 1ª compra deles):</p>
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Cookie Grande</p>
                 </div>
               </div>
