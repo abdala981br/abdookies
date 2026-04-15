@@ -127,87 +127,108 @@ export const Storefront = () => {
         {/* ABA MURAL */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            
+            {/* COMO FUNCIONA INDIQUE E GANHE (Limpo e Direto) */}
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
-              <h2 className="text-xl font-black text-brand-dark dark:text-brand-light flex items-center gap-2 mb-4"><Gift /> Como funciona o Indique e Ganhe?</h2>
-              <div className="space-y-3 text-gray-800 dark:text-gray-200">
-                <p>Nós amamos quando você espalha a palavra sobre os nossos cookies! Por isso, criamos recompensas:</p>
-                <ul className="list-disc list-inside space-y-2 ml-2 font-medium">
-                  <li><strong>2 Indicações + 1 Compra Sua:</strong> Você ganha 1 Mini Cookie de brinde! </li>
-                  <li><strong>5 Indicações + 1 Compra Sua:</strong> Você ganha 1 Cookie Grande de brinde! </li>
-                </ul>
-                <p className="text-sm mt-4 italic text-gray-600 dark:text-gray-400">Basta a pessoa colocar o seu nome no campo "Quem te indicou?" na hora da compra dela.</p>
+              <h2 className="text-xl font-black text-brand-dark dark:text-brand-light flex items-center gap-2 mb-6">
+                <Gift /> Programa Indique e Ganhe
+              </h2>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
+                  <p className="text-sm text-gray-500 mb-1">A cada 2 amigos que comprarem indicando seu nome:</p>
+                  <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Mini Cookie</p>
+                </div>
+                
+                <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
+                  <p className="text-sm text-gray-500 mb-1">A cada 5 amigos que comprarem indicando seu nome:</p>
+                  <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Cookie Grande</p>
+                </div>
               </div>
+              
+              <p className="text-sm mt-6 italic text-gray-600 dark:text-gray-400 border-l-2 border-brand-dark pl-3">
+                Regra: O seu amigo precisa colocar o seu nome no campo "Quem te indicou?" no momento em que ele estiver fechando o pedido. Para resgatar o brinde, você precisa adicionar um cookie na sua sacola.
+              </p>
             </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <Card className="rounded-2xl flex flex-col">
-                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><CalendarClock className="text-brand-dark" /> Eventos & Novidades</h2>
-                <div className="bg-brand-light/10 dark:bg-gray-800 p-6 rounded-xl text-center border-2 border-dashed border-brand/30 dark:border-gray-700 h-full flex flex-col justify-center">
-                  <p className="font-black text-xl text-gray-700 dark:text-gray-300 mb-2">Grandes coisas estão por vir...</p>
-                  <p className="text-sm text-gray-500 font-medium leading-relaxed">Em breve teremos atualizações sobre os nossos novos eventos! Fique de olho e prepare-se para mais surpresas doces! 🎉</p>
+            {/* GRID: EVENTOS + IDEIAS (Com alinhamento consertado) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+              
+              {/* EVENTOS & NOVIDADES */}
+              <Card className="rounded-2xl h-full flex flex-col">
+                <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
+                  <CalendarClock className="text-brand-dark" /> Eventos e Novidades
+                </h2>
+                <div className="bg-brand-light/10 dark:bg-gray-800 p-6 rounded-xl text-center border-2 border-dashed border-brand/30 dark:border-gray-700 flex-1 flex flex-col justify-center min-h-[200px]">
+                  <p className="font-black text-xl text-gray-700 dark:text-gray-300 mb-3">Grandes coisas estão por vir.</p>
+                  <p className="text-sm text-gray-500 font-medium leading-relaxed">
+                    Em breve teremos atualizações sobre os nossos novos eventos. Fique de olho e prepare-se para mais surpresas doces.
+                  </p>
                 </div>
               </Card>
 
-              {/* CAIXA DE IDEIAS E FEEDBACKS (SEM TAG FORM PARA EVITAR BUGS DE NAVEGADORES) */}
-              <Card className="border-t-4 border-blue-500 rounded-2xl">
+              {/* CAIXA DE IDEIAS E FEEDBACKS */}
+              <Card className="border-t-4 border-blue-500 rounded-2xl h-full">
                 <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4">
                   <Send /> Caixa de Ideias e Feedbacks
                 </h2>
-                
-                {/* Agora é só uma <div>, não mais um <form> */}
                 <div className="flex flex-col gap-4">
                   
                   <Input 
                     label="Seu Nome (ou apelido)" 
                     value={ideaForm.name} 
-                    onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} 
+                    onChange={e => setIdeaForm({...ideaForm, name: e.target.value})}
                   />
                   
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que quer enviar?</label>
+                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que você quer enviar?</label>
                     <select 
-                      className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all cursor-pointer" 
-                      value={ideaForm.type} 
+                      value={ideaForm.type}
                       onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}
+                      className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all cursor-pointer"
                     >
-                      <option value="sabor">💡 Nova ideia de Sabor</option>
-                      <option value="produto">📦 Nova ideia de Produto</option>
-                      <option value="feedback">🗣️ Feedback / Avaliação</option>
+                      <option value="sabor">Nova ideia de Sabor</option>
+                      <option value="produto">Nova ideia de Produto</option>
+                      <option value="feedback">Feedback ou Avaliação</option>
                     </select>
                   </div>
-                  
+
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Mensagem</label>
+                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Sua mensagem</label>
                     <textarea 
                       rows={4} 
-                      className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none" 
-                      placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} 
-                      value={ideaForm.text} 
-                      onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} 
+                      value={ideaForm.text}
+                      onChange={e => setIdeaForm({...ideaForm, text: e.target.value})}
+                      className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none"
+                      placeholder="Conte-nos suas ideias ou feedbacks..."
                     />
                   </div>
-                  
+
                   {ideaForm.type === 'feedback' && (
-                    <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
+                    <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer pt-2">
                       <input 
                         type="checkbox" 
                         checked={ideaForm.canPublish} 
                         onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} 
-                        className="w-5 h-5 text-brand rounded cursor-pointer" 
-                      /> Pode publicar?
+                        className="w-4 h-4 text-brand rounded focus:ring-brand cursor-pointer"
+                      />
+                      Vocês podem publicar esse feedback?
                     </label>
                   )}
-                  
-                  {/* Botão de envio livre de amarras HTML */}
+
                   <button 
-                    onClick={handleIdeaSubmit} 
+                    type="button" 
+                    onClick={(e) => {
+                      e.preventDefault(); 
+                      e.stopPropagation(); 
+                      handleIdeaSubmit(e);
+                    }} 
                     disabled={isSubmittingIdea} 
-                    className="mt-4 h-12 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-black flex items-center justify-center transition-all shadow-xl cursor-pointer w-full"
-                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                    className="relative z-50 mt-2 h-14 text-lg bg-brand hover:bg-brand-dark active:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full"
+                    style={{ WebkitTapHighlightColor: 'transparent' }} 
                   >
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
-                  
                 </div>
               </Card>
             </div>
@@ -215,7 +236,12 @@ export const Storefront = () => {
         )}
       </main>
 
-      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} storePhone="11952210115" />
+      {/* CARRINHO FICA INTACTO! */}
+      <CartDrawer 
+        isOpen={isCartOpen} 
+        onClose={() => setIsCartOpen(false)} 
+        storePhone="11952210115" 
+      />
     </div>
   );
 };
