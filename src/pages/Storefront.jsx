@@ -147,7 +147,7 @@ export const Storefront = () => {
               </div>
               
               <p className="text-sm mt-6 italic text-gray-600 dark:text-gray-400 border-l-2 border-brand-dark pl-3">
-                O seu amigo precisa colocar o seu nome no campo "Quem te indicou?" no momento em que ele estiver fechando o pedido. Para resgatar o brinde, você precisa adicionar um cookie na sua sacola.
+                O seu amigo precisa colocar o seu nome no campo "Quem te indicou?" no momento em que ele estiver fechando o pedido. Para resgatar o brinde, você precisa ter efetuado ao menos uma compra conosco!
               </p>
             </Card>
 
