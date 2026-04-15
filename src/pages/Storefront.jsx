@@ -136,18 +136,18 @@ export const Storefront = () => {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm text-gray-500 mb-1">A cada 2 amigos que comprarem indicando seu nome:</p>
+                  <p className="text-sm text-gray-500 mb-1">Ao atingir 2 amigos diferentes que compraram pela primeira vez indicando seu nome:</p>
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Mini Cookie</p>
                 </div>
                 
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm text-gray-500 mb-1">A cada 5 amigos que comprarem indicando seu nome:</p>
+                  <p className="text-sm text-gray-500 mb-1">E ao atingir 5 amigos diferentes indicando seu nome:</p>
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Cookie Grande</p>
                 </div>
               </div>
               
               <p className="text-sm mt-6 italic text-gray-600 dark:text-gray-400 border-l-2 border-brand-dark pl-3">
-                Regra: O seu amigo precisa colocar o seu nome no campo "Quem te indicou?" no momento em que ele estiver fechando o pedido. Para resgatar o brinde, você precisa adicionar um cookie na sua sacola.
+                O seu amigo precisa colocar o seu nome no campo "Quem te indicou?" no momento em que ele estiver fechando o pedido. Para resgatar o brinde, você precisa adicionar um cookie na sua sacola.
               </p>
             </Card>
 
