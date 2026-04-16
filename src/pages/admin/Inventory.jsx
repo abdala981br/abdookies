@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, CalendarOff, AlertTriangle, ShoppingCart, Check, X } from 'lucide-react';
+import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, ShoppingCart, X } from 'lucide-react';
 import { useInventory } from '../../hooks/useInventory';
 import { useCatalog } from '../../hooks/useCatalog';
 import { Button } from '../../components/ui/Button';
@@ -8,7 +8,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
 export const Inventory = () => {
-  const { ingredients, baseRecipes, blockedDates, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch, toggleBlockedDate } = useInventory();
+  const { ingredients, baseRecipes, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch } = useInventory();
   const { products, fetchProducts, batchUpdateStock } = useCatalog();
   
   const [activeTab, setActiveTab] = useState('ingredients');
@@ -105,26 +105,8 @@ export const Inventory = () => {
         <div className="flex gap-2 overflow-x-auto pb-1">
           <button onClick={() => setActiveTab('ingredients')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'ingredients' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Apple size={18} /> Insumos</button>
           <button onClick={() => setActiveTab('recipes')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'recipes' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Beaker size={18} /> Massas (Base)</button>
-          <button onClick={() => setActiveTab('calendar')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'calendar' ? 'text-red-500 border-b-2 border-red-500' : 'text-gray-500'}`}><CalendarOff size={18} /> Folgas / Feriados</button>
         </div>
       </div>
-
-      {activeTab === 'calendar' && (
-        <Card className="flex flex-col gap-6 p-6">
-          <div><h2 className="text-lg font-bold flex items-center gap-2 mb-2"><CalendarOff className="text-red-500"/> Bloquear Datas na Loja</h2><p className="text-sm text-gray-500">Datas adicionadas aqui ficarão inativas no carrinho de compras do cliente. Ideal para suas folgas.</p></div>
-          <div className="flex flex-wrap items-center gap-4 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-            <Input type="date" id="datePicker" className="bg-white dark:bg-gray-900" />
-            <Button onClick={() => { const d = document.getElementById('datePicker').value; if(d) { toggleBlockedDate(d); document.getElementById('datePicker').value = ''; } }} className="bg-red-500 hover:bg-red-600">Bloquear Data</Button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-            {blockedDates.length === 0 ? <p className="text-gray-400">Nenhum dia bloqueado.</p> : blockedDates.sort().map(d => (
-              <div key={d} className="flex justify-between items-center bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg border border-red-200 dark:border-red-800/50 font-bold text-sm">
-                <span>{d.split('-').reverse().join('/')}</span><button onClick={() => toggleBlockedDate(d)} className="hover:text-red-800"><Trash2 size={16}/></button>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
 
       <div className="mt-2">
         {loading ? <p className="text-gray-500 animate-pulse">Carregando...</p> : (
@@ -154,7 +136,6 @@ export const Inventory = () => {
         )}
       </div>
 
-      {/* A CALCULADORA / PREPARAR VITRINE */}
       {isCalcOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4 transition-all">
           <div className="bg-white dark:bg-gray-900 w-full max-w-2xl h-full md:rounded-2xl shadow-2xl flex flex-col animate-in slide-in-from-right">
@@ -233,7 +214,7 @@ export const Inventory = () => {
                 <p className="text-[10px] text-gray-400 mt-1 italic">Essa data vai travar o calendário do cliente na loja online caso zere a Pronta Entrega!</p>
               </div>
               <Button onClick={handleLaunchBatch} className={`w-full h-14 text-lg font-black shadow-lg ${!canProduce ? 'bg-gray-500 text-gray-300' : 'bg-brand text-yellow-950 hover:bg-brand-dark hover:text-white border-none'}`} disabled={!selectedRecipe || leftoverDough < 0 || allocations.length === 0 || !canProduce}>
-                {canProduce ? '🚀 LANÇAR NA VITRINE' : '⚠️ ESTOQUE INSUFICIENTE'}
+                {canProduce ? '🚀 INJETAR NA VITRINE' : '⚠️ ESTOQUE INSUFICIENTE'}
               </Button>
             </div>
             
@@ -268,7 +249,6 @@ export const Inventory = () => {
                   </div>
                 ))}
               </div>
-              <div className="text-right font-black text-brand-dark text-lg">Custo: R$ {calculateRecipeCost(recipeForm.ingredients).toFixed(2)}</div>
             </>
           )}
           <Button type="submit" className="mt-4">Salvar</Button>
