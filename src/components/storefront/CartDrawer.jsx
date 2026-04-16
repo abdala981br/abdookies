@@ -4,16 +4,13 @@ import { Button } from '../ui/Button';
 import { useCartStore } from '../../hooks/useCartStore';
 import { useStorefront } from '../../hooks/useStorefront';
 
-const MIN_DAYS_AHEAD = 1;
+const MIN_DAYS_AHEAD_ORDER = 7; // Se estiver SEM ESTOQUE, ele pula pra 7 dias pra frente.
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
-  const { submitOnlineOrder, blockedDates } = useStorefront(); // Puxa os Feriados!
+  const { submitOnlineOrder, blockedDates } = useStorefront(); 
   
-  const [formData, setFormData] = useState({ 
-    name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false 
-  });
-  
+  const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [lastOrderDetails, setLastOrderDetails] = useState(null);
@@ -27,6 +24,8 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
+    
+    // Configuração Inicial: Pronta Entrega
     let requiredMinDate = todayStr; 
     let requiredMaxDateObj = new Date();
     requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
@@ -39,18 +38,22 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
       if (!item.isReadyToGo || isExceedingStock) {
         outOfStockFound = true;
+        
         let targetDateStr = '';
         if (item.nextBatchDate && item.nextBatchDate > todayStr) {
           targetDateStr = item.nextBatchDate;
         } else {
+          // SE NÃO TEM ESTOQUE E NÃO TEM FORNADA MARCADA, O PRAZO MÍNIMO DE ESPERA É 1 SEMANA (7 dias).
           const minAheadObj = new Date();
-          minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD); 
+          minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD_ORDER); 
           targetDateStr = minAheadObj.toISOString().split('T')[0];
         }
         
         if (requiredMinDate < targetDateStr) requiredMinDate = targetDateStr;
+        
+        // Se for sob encomenda, o cliente pode agendar pra até 3 semanas na frente
         requiredMaxDateObj = new Date();
-        requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 14);
+        requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
       }
     });
 
@@ -63,11 +66,10 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     }
   }, [items, formData.date]);
 
-  // VALIDADOR DE FERIADOS (Se a pessoa escolher um dia bloqueado, avisa)
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
     if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`O dia ${selectedDate.split('-').reverse().join('/')} está indisponível para entregas/retiradas. Por favor, escolha outra data.`);
+      alert(`O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda. Por favor, escolha outra data.`);
       setFormData({ ...formData, date: '' });
     } else {
       setFormData({ ...formData, date: selectedDate });
@@ -86,7 +88,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     
     setIsSubmitting(true);
     try {
-      const finalNotes = `${formData.needsBefore ? '[🚨 CLIENTE PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
+      const finalNotes = `${formData.needsBefore ? '[🚨 PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
       
       const orderData = { customerInfo: { ...formData, notes: finalNotes }, items, total };
       const orderId = await submitOnlineOrder(orderData);
@@ -112,13 +114,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     finally { setIsSubmitting(false); }
   };
 
-  const handleCloseAndReset = () => { setOrderSuccess(false); onClose(); };
-
-  const decreaseQuantity = (item) => {
-    if (item.quantity > 1) addItem(item, -1);
-    else setItemToDelete(item.id);
-  };
-
+  const decreaseQuantity = (item) => { if (item.quantity > 1) addItem(item, -1); else setItemToDelete(item.id); };
   const confirmDelete = () => { removeItem(itemToDelete); setItemToDelete(null); };
 
   if (!isOpen) return null;
@@ -127,21 +123,18 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4">
       <div className="bg-white dark:bg-gray-900 w-full max-w-md h-full md:rounded-2xl shadow-2xl flex flex-col relative overflow-hidden">
         
-        {/* TELA DE SUCESSO ELEGANTE E FINA */}
         {orderSuccess ? (
           <div className="absolute inset-0 z-10 bg-white dark:bg-gray-900 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-300">
             <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6"><HeartHandshake size={40} /></div>
             <h2 className="text-2xl font-black text-gray-800 dark:text-white mb-2">Pedido Recebido!</h2>
             <p className="text-gray-500 dark:text-gray-400 mb-8">Sua solicitação está conosco e logo será confirmada.</p>
-            
             <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl w-full mb-8 border border-gray-100 dark:border-gray-700">
-              <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1">Resumo da Solicitação</p>
+              <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1">Resumo</p>
               <div className="flex justify-between text-sm text-gray-500 mb-1"><span>Pedido:</span><span className="font-bold">#{lastOrderDetails?.id}</span></div>
-              <div className="flex justify-between text-sm text-gray-500"><span>Valor Estimado:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm text-gray-500"><span>Valor:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
             </div>
-
-            <p className="text-xs text-gray-500 italic mb-8 px-2 font-medium">Aguarde o nosso contato pelo WhatsApp para a confirmação dos detalhes e do pagamento. Recebemos o seu pedido pelo sistema com segurança.</p>
-            <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
+            <p className="text-xs text-gray-500 italic mb-8 px-2 font-medium">Aguarde o nosso contato pelo WhatsApp para a confirmação dos detalhes e do pagamento. Recebemos o seu pedido com segurança.</p>
+            <Button onClick={() => { setOrderSuccess(false); onClose(); }} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
           
@@ -151,7 +144,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
               <button onClick={onClose} className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full hover:bg-gray-200"><X size={20}/></button>
             </div>
 
-            {/* A LISTA DE ITENS DO CARRINHO */}
             <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900 relative">
               {itemToDelete && (
                 <div className="absolute inset-0 bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-6 animate-in fade-in duration-200">
@@ -165,7 +157,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
               {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => {
                 const isExceedingStock = item.quantity > (item.availableStock || 0);
-
                 return (
                 <div key={item.id} className="flex flex-col border-b border-gray-100 dark:border-gray-800 py-3 gap-2">
                   <div className="flex justify-between items-start">
@@ -196,7 +187,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
             {items.length > 0 && (
               <form onSubmit={handleCheckout} className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
-                <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-2">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-3">
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Nome Completo</label>
                     <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
@@ -222,13 +213,11 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   </div>
                 </div>
 
-                {/* CAIXA DE URGÊNCIA E OBSERVAÇÕES */}
                 <div className="mb-4">
                   <label className="flex items-center gap-2 cursor-pointer mb-2 text-xs font-bold text-gray-600 dark:text-gray-400">
                     <input type="checkbox" checked={formData.needsBefore} onChange={e => setFormData({...formData, needsBefore: e.target.checked})} className="w-3.5 h-3.5 rounded text-red-500 focus:ring-red-500" />
                     Queria o pedido ANTES dessa data! (Sujeito a análise)
                   </label>
-                  
                   <div className="flex flex-col gap-0.5 relative">
                     <FileText size={14} className="absolute top-2 left-2 text-gray-400" />
                     <textarea rows={2} value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="pl-7 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand resize-none" placeholder="Adicionar observações..." />
