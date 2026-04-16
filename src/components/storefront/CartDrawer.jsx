@@ -4,15 +4,12 @@ import { Button } from '../ui/Button';
 import { useCartStore } from '../../hooks/useCartStore';
 import { useStorefront } from '../../hooks/useStorefront';
 
-// O PRAZO MÍNIMO ABSOLUTO SE NÃO TEM ESTOQUE E NÃO TEM FORNADA MARCADA!
 const MIN_DAYS_AHEAD_ORDER = 7; 
 
-const { blockedDates } = useCartStore(); logo acima da função, ou puxe ela junto na linha 10:
-const { items, addItem, removeItem, getCartTotal, clearCart, blockedDates } = useCartStore();)
-
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
-  const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
-  const { submitOnlineOrder, blockedDates } = useStorefront(); // Puxa os Feriados do DB!
+  // AGORA ELE PUXA OS FERIADOS (BLOCKED DATES) DO COFRE DO CARRINHO (ZUSTAND)
+  const { items, addItem, removeItem, getCartTotal, clearCart, blockedDates } = useCartStore();
+  const { submitOnlineOrder } = useStorefront(); 
   
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,13 +23,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
-  // A MATEMÁTICA BRUTAL DO CALENDÁRIO
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     
-    let requiredMinDate = todayStr; // Começa achando que é Pronta Entrega
+    let requiredMinDate = todayStr; 
     let requiredMaxDateObj = new Date();
-    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); // Pronta Entrega só agenda até 5 dias
+    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
     
     let outOfStockFound = false;
 
@@ -41,28 +37,21 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       const availableQty = item.availableStock || 0; 
       const isExceedingStock = requestedQty > availableQty;
 
-      // SE O CLIENTE PEDIU ALGO QUE NÃO TEM PRONTO NA PRATELEIRA
       if (!item.isReadyToGo || isExceedingStock) {
         outOfStockFound = true;
         
         let targetDateStr = '';
         
-        // CASCATA DE REGRAS DE ENCOMENDA:
-        // 1. Tem Fornada marcada pro futuro? A data mínima vira a da fornada.
         if (item.nextBatchDate && item.nextBatchDate > todayStr) {
           targetDateStr = item.nextBatchDate;
-        } 
-        // 2. Acabou o estoque e você NÃO marcou fornada? Ele só pode encomendar pra daqui 7 DIAS!
-        else {
+        } else {
           const minAheadObj = new Date();
           minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD_ORDER); 
           targetDateStr = minAheadObj.toISOString().split('T')[0];
         }
         
-        // Atualiza a trava mínima (Pega a data mais longe)
         if (requiredMinDate < targetDateStr) requiredMinDate = targetDateStr;
         
-        // Se tem encomenda no meio, o prazo máximo que ele pode agendar pula pra 3 semanas!
         requiredMaxDateObj = new Date();
         requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
       }
@@ -72,25 +61,23 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setMinDate(requiredMinDate);
     setMaxDate(requiredMaxDateObj.toISOString().split('T')[0]);
     
-    // Se o cliente já tinha digitado uma data "ilegal", o sistema zera na cara dele!
     if (formData.date && (formData.date < requiredMinDate || formData.date > requiredMaxDateObj.toISOString().split('T')[0])) {
       setFormData({ ...formData, date: '' });
     }
   }, [items, formData.date]);
 
-  // VALIDADOR DE FERIADOS E FOLGAS
-  const handleDateChange = (e) => {
-    // AGORA ELE LÊ DO ZUSTAND GLOBAL!
-  const { blockedDates } = useCartStore();
-
+  // VALIDADOR INFALÍVEL DE FERIADOS
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
     
+    // TESTE NO CONSOLE
     console.log("Feriados lidos do Cofre Global:", blockedDates);
+    console.log("Dia escolhido:", selectedDate);
 
+    // Checa se o dia escolhido está no Array de Bloqueados que veio do Zustand
     if (blockedDates && blockedDates.includes(selectedDate)) {
       alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas (Folga/Feriado). Por favor, escolha outra data.`);
-      setFormData({ ...formData, date: '' });
+      setFormData({ ...formData, date: '' }); // Zera o calendário
     } else {
       setFormData({ ...formData, date: selectedDate });
     }
@@ -106,14 +93,13 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     if (items.length === 0) return;
     if (formData.date < minDate || formData.date > maxDate) return alert(`A data não confere com as regras da loja.`);
     
-    // Dupla verificação no Feriado só pra garantir!
     if (blockedDates && blockedDates.includes(formData.date)) {
       return alert("Esta data é um feriado/folga da loja. Escolha outro dia!");
     }
     
     setIsSubmitting(true);
     try {
-      const finalNotes = `${formData.needsBefore ? '[🚨 PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
+      const finalNotes = `${formData.needsBefore ? '[PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
       const orderData = { customerInfo: { ...formData, notes: finalNotes }, items, total };
       const orderId = await submitOnlineOrder(orderData);
 
@@ -138,6 +124,11 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     finally { setIsSubmitting(false); }
   };
 
+  const handleCloseAndReset = () => {
+    setOrderSuccess(false);
+    onClose();
+  };
+
   const decreaseQuantity = (item) => { if (item.quantity > 1) addItem(item, -1); else setItemToDelete(item.id); };
   const confirmDelete = () => { removeItem(itemToDelete); setItemToDelete(null); };
 
@@ -158,7 +149,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
               <div className="flex justify-between text-sm text-gray-500"><span>Valor Estimado:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
             </div>
             <p className="text-xs text-gray-500 italic mb-8 px-2 font-medium">Aguarde o nosso contato pelo WhatsApp para a confirmação dos detalhes e do pagamento. Recebemos o seu pedido com segurança.</p>
-            <Button onClick={() => { setOrderSuccess(false); onClose(); }} className="w-full h-14 text-lg">Voltar para a Loja</Button>
+            <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
           
