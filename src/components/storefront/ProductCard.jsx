@@ -46,14 +46,14 @@ export const ProductCard = ({ product }) => {
   }, [product.id]);
 
   return (
-    // Removido o <Card> genérico. Agora é uma DIV 100% controlada e arredondada!
-    <div className="flex flex-col h-full overflow-hidden rounded-[2rem] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-md transition-all">
+    // Borda consertada: rounded-2xl (1rem)
+    <div className="flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-md transition-all">
       
       <div className="h-44 w-full flex items-center justify-center p-4">
         {product.imageUrl ? (
-          <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover rounded-3xl" />
+          <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover rounded-xl" />
         ) : (
-          <div className="w-full h-full border-2 border-dashed border-brand/30 dark:border-gray-700 bg-brand-light/10 dark:bg-gray-800/50 rounded-[1.5rem] flex flex-col items-center justify-center p-4 text-center">
+          <div className="w-full h-full border-2 border-dashed border-brand/30 dark:border-gray-700 bg-brand-light/10 dark:bg-gray-800/50 rounded-xl flex flex-col items-center justify-center p-4 text-center">
             <ImageIcon size={24} className="text-brand-dark/50 dark:text-gray-500 mb-2" />
             <p className="font-bold text-yellow-900/60 dark:text-brand-light/50 italic text-sm">
               {randomPhrase}
