@@ -2,7 +2,10 @@ import { create } from 'zustand';
 
 export const useCartStore = create((set, get) => ({
   items: [],
+  blockedDates: [], // NOVO: Cofre global para os feriados
   
+  setBlockedDates: (dates) => set({ blockedDates: dates }),
+
   addItem: (product, quantity = 1) => {
     const { items } = get();
     const existingItem = items.find(item => item.id === product.id);
