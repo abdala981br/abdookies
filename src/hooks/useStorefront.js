@@ -1,35 +1,28 @@
 import { useState, useCallback } from 'react';
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../services/firebase';
+import { useCartStore } from './useCartStore'; // NOVO IMPORT!
 
 export const useStorefront = () => {
   const [products, setProducts] = useState([]);
-  
-  // O ESTADO QUE VAI GUARDAR AS FOLGAS
-  const [blockedDates, setBlockedDates] = useState([]); 
   const [loading, setLoading] = useState(false);
-  
-  // SUA CHAVE MESTRA AQUI:
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
+  
+  const setBlockedDates = useCartStore(state => state.setBlockedDates);
 
   const fetchActiveProducts = useCallback(async () => {
     if (!adminUid) return;
     setLoading(true);
     try {
-      // 1. Puxa os Cookies da Vitrine
       const q = query(collection(db, `admins/${adminUid}/products`), where("visible", "==", true));
       const snapshot = await getDocs(q);
       setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       
-      // 2. Puxa o Calendário de Folgas/Feriados
       const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
       
-      // O CONSERTO ESTÁ AQUI: Agora ele salva as datas no estado para o Carrinho enxergar!
       if (calSnap.exists()) {
         const dates = calSnap.data().blockedDates || [];
-        setBlockedDates(dates);
-      } else {
-        setBlockedDates([]);
+        setBlockedDates(dates); // JOGA PRO COFRE GLOBAL!
       }
 
     } catch (error) {
@@ -37,7 +30,7 @@ export const useStorefront = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setBlockedDates]);
 
   const submitOnlineOrder = async (orderData) => {
     try {
@@ -60,10 +53,7 @@ export const useStorefront = () => {
       
       await Promise.all(stockPromises); 
       return orderRef.id;
-    } catch (error) { 
-      console.error("Erro ao fechar pedido:", error);
-      throw error; 
-    }
+    } catch (error) { throw error; }
   };
 
   const submitIdea = async (ideaData) => {
@@ -75,5 +65,5 @@ export const useStorefront = () => {
     } catch (error) { return false; }
   };
 
-  return { products, blockedDates, loading, fetchActiveProducts, submitOnlineOrder, submitIdea };
+  return { products, loading, fetchActiveProducts, submitOnlineOrder, submitIdea };
 };
