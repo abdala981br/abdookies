@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { Plus, Image as ImageIcon } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
 import { useCartStore } from '../../hooks/useCartStore';
 
 const CUTE_PHRASES = [
@@ -47,13 +46,14 @@ export const ProductCard = ({ product }) => {
   }, [product.id]);
 
   return (
-    <Card className="flex flex-col h-full overflow-hidden p-0 border-brand/20 dark:border-gray-800 rounded-3xl">
-      {/* Imagem ou Frase Fofa com Tracejado */}
+    // Removido o <Card> genérico. Agora é uma DIV 100% controlada e arredondada!
+    <div className="flex flex-col h-full overflow-hidden rounded-[2rem] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-md transition-all">
+      
       <div className="h-44 w-full flex items-center justify-center p-4">
         {product.imageUrl ? (
-          <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover rounded-2xl" />
+          <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover rounded-3xl" />
         ) : (
-          <div className="w-full h-full border-2 border-dashed border-brand/30 dark:border-gray-700 bg-brand-light/10 dark:bg-gray-800/50 rounded-2xl flex flex-col items-center justify-center p-4 text-center">
+          <div className="w-full h-full border-2 border-dashed border-brand/30 dark:border-gray-700 bg-brand-light/10 dark:bg-gray-800/50 rounded-[1.5rem] flex flex-col items-center justify-center p-4 text-center">
             <ImageIcon size={24} className="text-brand-dark/50 dark:text-gray-500 mb-2" />
             <p className="font-bold text-yellow-900/60 dark:text-brand-light/50 italic text-sm">
               {randomPhrase}
@@ -62,11 +62,10 @@ export const ProductCard = ({ product }) => {
         )}
       </div>
       
-      <div className="p-6 pt-2 flex flex-col flex-1 bg-white dark:bg-gray-900">
+      <div className="px-6 pb-6 pt-2 flex flex-col flex-1">
         <h3 className="font-black text-xl text-gray-800 dark:text-white leading-tight">{product.name}</h3>
         
-        {/* Descrição com fundo redondinho e mais suave */}
-        <div className="bg-gray-50 dark:bg-gray-800/40 p-3 rounded-xl mt-3 mb-6 flex-1">
+        <div className="bg-gray-50 dark:bg-gray-800/40 p-3 rounded-xl mt-3 mb-6 flex-1 border border-gray-100 dark:border-gray-800/50">
           <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
             {product.description}
           </p>
@@ -85,6 +84,6 @@ export const ProductCard = ({ product }) => {
           </Button>
         </div>
       </div>
-    </Card>
+    </div>
   );
 };
