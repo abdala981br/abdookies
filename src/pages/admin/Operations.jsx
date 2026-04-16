@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag } from 'lucide-react';
+import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Phone, AlertTriangle, UserPlus } from 'lucide-react';
 import { useOperations } from '../../hooks/useOperations';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useCustomers } from '../../hooks/useCustomers';
@@ -20,7 +20,6 @@ export const Operations = () => {
   const [referredBy, setReferredBy] = useState('');
   const [pdvNotes, setPdvNotes] = useState('');
   
-  // SISTEMA DE DESCONTO
   const [discountType, setDiscountType] = useState('none');
   const [discountValue, setDiscountValue] = useState('');
 
@@ -39,7 +38,6 @@ export const Operations = () => {
   };
   const removeFromPdv = (id) => setPdvCart(pdvCart.filter(i => i.id !== id));
 
-  // MATEMÁTICA DO TOTAL E DESCONTO
   const pdvSubtotal = pdvCart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   let pdvTotal = pdvSubtotal;
   let discountApplied = 0;
@@ -104,7 +102,6 @@ export const Operations = () => {
         <button onClick={() => setActiveTab('pending')} className={`px-4 py-2 font-bold flex items-center gap-2 ${activeTab === 'pending' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Clock size={18} /> Pedidos Pendentes {pendingOrders.length > 0 && <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full">{pendingOrders.length}</span>}</button>
       </div>
 
-      {/* TELA 1: PDV */}
       {activeTab === 'pdv' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="flex flex-col gap-4">
@@ -175,7 +172,7 @@ export const Operations = () => {
         </div>
       )}
 
-      {/* TELA 2: PENDENTES */}
+      {/* TELA 2: PENDENTES SUPER DETALHADA */}
       {activeTab === 'pending' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 flex flex-col gap-4">
@@ -188,23 +185,51 @@ export const Operations = () => {
               <Button onClick={() => setIsModalOpen(true)} className="bg-blue-600 hover:bg-blue-700 w-full md:w-auto"><Plus size={16}/> Encomenda Manual</Button>
             </div>
             
-            {filteredOrders.length === 0 ? <p className="text-center py-10 text-gray-500">Nenhum pedido na data selecionada!</p> : filteredOrders.map(order => (
-              <Card key={order.id} className={`flex flex-col md:flex-row justify-between items-center gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative`}>
+            {filteredOrders.length === 0 ? <p className="text-center py-10 text-gray-500">Nenhum pedido na data selecionada!</p> : filteredOrders.map(order => {
+              
+              // Verifica se a flag "needsBefore" (quer pra antes) está true
+              const needsBefore = order.customerInfo?.needsBefore || order.customerInfo?.notes?.includes('[🚨 CLIENTE PRECISA ANTES DO PRAZO]');
+              const phone = order.customerInfo?.phone || '';
+              const refBy = order.customerInfo?.referredBy || order.referredBy || '';
+              const notes = order.customerInfo?.notes || order.notes || '';
+
+              return (
+              <Card key={order.id} className={`flex flex-col md:flex-row justify-between gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative`}>
                 <button onClick={() => deleteOrder(order)} className="absolute top-2 right-2 text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>
-                <div className="mt-2 md:mt-0 w-full md:w-auto">
-                  <h3 className="font-bold text-lg text-gray-800 dark:text-white">{order.customerInfo?.name || order.customerName}</h3>
-                  <p className="text-sm text-gray-500 flex items-center gap-1"><Clock size={14} /> {order.customerInfo?.date || order.date}</p>
-                  <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{order.source === 'online' ? '🌐 Pedido do Site' : '📝 Encomenda Manual'}</p>
-                  <div className="mt-2 pl-3 border-l-2 border-gray-200 dark:border-gray-700">
-                    {order.items?.map((item, i) => <p key={i} className="text-sm text-gray-600 dark:text-gray-300">• {item.quantity}x {item.name}</p>)}
+                
+                <div className="flex-1 mt-2 md:mt-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-bold text-xl text-gray-800 dark:text-white">{order.customerInfo?.name || order.customerName}</h3>
+                    {needsBefore && <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 animate-pulse"><AlertTriangle size={12}/> URGENTE</span>}
                   </div>
+                  
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-sm text-gray-600 dark:text-gray-400">
+                    <p className="flex items-center gap-1 font-bold text-gray-800 dark:text-gray-300"><Clock size={14} /> Para: {order.customerInfo?.date || order.date}</p>
+                    {phone && <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-green-600 dark:text-green-500 hover:underline"><Phone size={14}/> {phone}</a>}
+                    {refBy && <p className="flex items-center gap-1 text-blue-500"><UserPlus size={14}/> Indicação: {refBy}</p>}
+                    <p className="text-xs font-bold uppercase tracking-wider">{order.source === 'online' ? '🌐 Site' : '📝 Manual'}</p>
+                  </div>
+                  
+                  <div className="mt-2 pl-3 border-l-2 border-gray-200 dark:border-gray-700">
+                    {order.items?.map((item, i) => <p key={i} className="text-sm font-bold text-gray-800 dark:text-gray-200">• {item.quantity}x {item.name}</p>)}
+                  </div>
+
+                  {notes && (
+                    <div className="mt-3 bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded text-sm text-yellow-800 dark:text-yellow-400 italic flex gap-2">
+                      <FileText size={16} className="shrink-0 mt-0.5" /> "{notes.replace('[🚨 CLIENTE PRECISA ANTES DO PRAZO] ', '')}"
+                    </div>
+                  )}
                 </div>
-                <div className="flex flex-col items-end gap-2 w-full md:w-auto">
-                  <p className="text-lg font-black text-brand-dark">R$ {order.total.toFixed(2)}</p>
-                  <Button onClick={() => handleCompleteOrder(order)} className="bg-green-500 hover:bg-green-600 shrink-0 w-full md:w-auto text-xs py-2"><CheckCircle size={16} /> Entregue</Button>
+
+                <div className="flex flex-col items-end gap-2 w-full md:w-auto border-t md:border-t-0 md:border-l border-gray-100 dark:border-gray-800 pt-4 md:pt-0 md:pl-4">
+                  <p className="text-sm text-gray-500">Total a Pagar</p>
+                  <p className="text-2xl font-black text-brand-dark mb-2">R$ {order.total.toFixed(2)}</p>
+                  <Button onClick={() => handleCompleteOrder(order)} className="bg-green-500 hover:bg-green-600 shrink-0 w-full text-sm py-2 h-12 shadow-md">
+                    <CheckCircle size={18} className="mr-2"/> Entregue
+                  </Button>
                 </div>
               </Card>
-            ))}
+            )})}
           </div>
 
           <div>
@@ -232,7 +257,7 @@ export const Operations = () => {
           <Input required type="date" label="Data de Entrega" value={manualOrder.date} onChange={e => setManualOrder({...manualOrder, date: e.target.value})} />
           <div className="flex flex-col gap-1">
             <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Produto</label>
-            <select required className="p-3 border rounded-lg dark:bg-gray-800 text-gray-900 dark:text-white" value={manualOrder.productId} onChange={e => setManualOrder({...manualOrder, productId: e.target.value})}>
+            <select required className="p-3 border rounded-lg dark:bg-gray-800 text-gray-900 dark:text-white outline-none" value={manualOrder.productId} onChange={e => setManualOrder({...manualOrder, productId: e.target.value})}>
               <option value="">Selecione um cookie...</option>
               {products.map(p => <option key={p.id} value={p.id}>{p.name} - R$ {p.price}</option>)}
             </select>
