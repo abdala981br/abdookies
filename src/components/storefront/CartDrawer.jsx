@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake, Minus, Plus, AlertTriangle } from 'lucide-react';
+import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake, Minus, Plus, AlertTriangle, FileText } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useCartStore } from '../../hooks/useCartStore';
 import { useStorefront } from '../../hooks/useStorefront';
 
-const MIN_DAYS_AHEAD = 1;
+// O PRAZO MÍNIMO ABSOLUTO SE NÃO TEM ESTOQUE E NÃO TEM FORNADA MARCADA!
+const MIN_DAYS_AHEAD_ORDER = 7; 
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
-  const { submitOnlineOrder, blockedDates } = useStorefront(); // AGORA ELE PUXA OS FERIADOS!
+  const { submitOnlineOrder, blockedDates } = useStorefront(); // Puxa os Feriados do DB!
   
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,11 +23,14 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
+  // A MATEMÁTICA BRUTAL DO CALENDÁRIO
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
-    let requiredMinDate = todayStr; 
+    
+    let requiredMinDate = todayStr; // Começa achando que é Pronta Entrega
     let requiredMaxDateObj = new Date();
-    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
+    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); // Pronta Entrega só agenda até 5 dias
+    
     let outOfStockFound = false;
 
     items.forEach(item => {
@@ -34,20 +38,30 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       const availableQty = item.availableStock || 0; 
       const isExceedingStock = requestedQty > availableQty;
 
+      // SE O CLIENTE PEDIU ALGO QUE NÃO TEM PRONTO NA PRATELEIRA
       if (!item.isReadyToGo || isExceedingStock) {
         outOfStockFound = true;
+        
         let targetDateStr = '';
+        
+        // CASCATA DE REGRAS DE ENCOMENDA:
+        // 1. Tem Fornada marcada pro futuro? A data mínima vira a da fornada.
         if (item.nextBatchDate && item.nextBatchDate > todayStr) {
           targetDateStr = item.nextBatchDate;
-        } else {
+        } 
+        // 2. Acabou o estoque e você NÃO marcou fornada? Ele só pode encomendar pra daqui 7 DIAS!
+        else {
           const minAheadObj = new Date();
-          minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD); 
+          minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD_ORDER); 
           targetDateStr = minAheadObj.toISOString().split('T')[0];
         }
         
+        // Atualiza a trava mínima (Pega a data mais longe)
         if (requiredMinDate < targetDateStr) requiredMinDate = targetDateStr;
+        
+        // Se tem encomenda no meio, o prazo máximo que ele pode agendar pula pra 3 semanas!
         requiredMaxDateObj = new Date();
-        requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 14);
+        requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
       }
     });
 
@@ -55,17 +69,19 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setMinDate(requiredMinDate);
     setMaxDate(requiredMaxDateObj.toISOString().split('T')[0]);
     
+    // Se o cliente já tinha digitado uma data "ilegal", o sistema zera na cara dele!
     if (formData.date && (formData.date < requiredMinDate || formData.date > requiredMaxDateObj.toISOString().split('T')[0])) {
       setFormData({ ...formData, date: '' });
     }
   }, [items, formData.date]);
 
-  // A FUNÇÃO QUE TRAVA O CALENDÁRIO NO FERIADO VOLTOU AQUI!
+  // VALIDADOR DE FERIADOS E FOLGAS
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
+    // Checa se o dia escolhido está no Array de Bloqueados que veio do Firebase
     if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda (Folga/Feriado). Por favor, escolha outra data.`);
-      setFormData({ ...formData, date: '' });
+      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas. Por favor, escolha outra data.`);
+      setFormData({ ...formData, date: '' }); // Zera o calendário
     } else {
       setFormData({ ...formData, date: selectedDate });
     }
@@ -79,7 +95,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const handleCheckout = async (e) => {
     e.preventDefault();
     if (items.length === 0) return;
-    if (formData.date < minDate || formData.date > maxDate) return alert(`A janela permitida é de ${minDate.split('-').reverse().join('/')} a ${maxDate.split('-').reverse().join('/')}.`);
+    if (formData.date < minDate || formData.date > maxDate) return alert(`A data não confere com as regras da loja.`);
+    
+    // Dupla verificação no Feriado só pra garantir!
+    if (blockedDates && blockedDates.includes(formData.date)) {
+      return alert("Esta data é um feriado/folga da loja. Escolha outro dia!");
+    }
     
     setIsSubmitting(true);
     try {
@@ -131,6 +152,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             <Button onClick={() => { setOrderSuccess(false); onClose(); }} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
+          
           <>
             <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
               <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800 dark:text-white"><ShoppingBag /> Sua Sacola</h2>
@@ -150,6 +172,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
               {items.length === 0 ? <p className="text-center text-gray-500 mt-10 font-medium">Sua sacola está vazia.</p> : items.map(item => {
                 const isExceedingStock = item.quantity > (item.availableStock || 0);
+
                 return (
                 <div key={item.id} className="flex flex-col border-b border-gray-100 dark:border-gray-800 py-3 gap-2">
                   <div className="flex justify-between items-start">
@@ -195,7 +218,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   </div>
                 </div>
 
-                <div className="flex gap-2 items-center justify-between mb-4 bg-gray-50 dark:bg-gray-800 p-2 rounded-xl border border-gray-200 dark:border-gray-700">
+                <div className="flex gap-2 items-center justify-between mb-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-xl border border-gray-200 dark:border-gray-700">
                   <div className="flex flex-col w-1/2 pr-2 border-r border-gray-200 dark:border-gray-700">
                     <label className="text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-wider">Data do Pedido</label>
                     <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={handleDateChange} className="bg-transparent text-sm font-bold text-gray-900 dark:text-white outline-none" />
@@ -206,15 +229,18 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   </div>
                 </div>
 
-                {/* O AVISO ELEGANTE DO WHATSAPP VOLTOU! */}
-                <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl border border-blue-200 dark:border-blue-800 mb-4 flex items-start gap-2">
-                  <Info size={16} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-                  <p className="text-xs text-blue-800 dark:text-blue-300 leading-relaxed font-medium">
-                    Atenção: O pedido só será validado e preparado após a nossa confirmação e bate-papo no WhatsApp.
-                  </p>
+                <div className="mb-4">
+                  <label className="flex items-center gap-2 cursor-pointer mb-2 text-xs font-bold text-gray-600 dark:text-gray-400">
+                    <input type="checkbox" checked={formData.needsBefore} onChange={e => setFormData({...formData, needsBefore: e.target.checked})} className="w-3.5 h-3.5 rounded text-red-500 focus:ring-red-500" />
+                    Queria o pedido ANTES dessa data! (Sujeito a análise)
+                  </label>
+                  <div className="flex flex-col gap-0.5 relative">
+                    <FileText size={14} className="absolute top-2 left-2 text-gray-400" />
+                    <textarea rows={2} value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="pl-7 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand resize-none" placeholder="Adicionar observações..." />
+                  </div>
                 </div>
 
-                <div className="flex justify-between items-center mb-3 border-t border-gray-100 dark:border-gray-800 pt-3">
+                <div className="flex justify-between items-center mb-3">
                   <span className="text-sm font-bold text-gray-500">Total Estimado</span>
                   <span className="text-2xl font-black text-brand-dark">R$ {total.toFixed(2)}</span>
                 </div>
