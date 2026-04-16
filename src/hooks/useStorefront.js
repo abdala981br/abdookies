@@ -4,27 +4,36 @@ import { db } from '../services/firebase';
 
 export const useStorefront = () => {
   const [products, setProducts] = useState([]);
-  const [blockedDates, setBlockedDates] = useState([]); // NOVO ESTADO
+  
+  // O ESTADO QUE VAI GUARDAR AS FOLGAS
+  const [blockedDates, setBlockedDates] = useState([]); 
   const [loading, setLoading] = useState(false);
   
-  // COLOQUE O SEU UID AQUI!
+  // SUA CHAVE MESTRA AQUI:
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchActiveProducts = useCallback(async () => {
     if (!adminUid) return;
     setLoading(true);
     try {
-      // Puxa Catálogo
+      // 1. Puxa os Cookies da Vitrine
       const q = query(collection(db, `admins/${adminUid}/products`), where("visible", "==", true));
       const snapshot = await getDocs(q);
       setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       
-      // Puxa o Calendário de Feriados/Folgas
+      // 2. Puxa o Calendário de Folgas/Feriados
       const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
-      if (calSnap.exists()) setBlockedDates(calSnap.data().blockedDates || []);
+      
+      // O CONSERTO ESTÁ AQUI: Agora ele salva as datas no estado para o Carrinho enxergar!
+      if (calSnap.exists()) {
+        const dates = calSnap.data().blockedDates || [];
+        setBlockedDates(dates);
+      } else {
+        setBlockedDates([]);
+      }
 
     } catch (error) {
-      console.error("Erro ao carregar catálogo:", error);
+      console.error("Erro ao carregar loja:", error);
     } finally {
       setLoading(false);
     }
