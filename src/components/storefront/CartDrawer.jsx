@@ -78,10 +78,14 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   // VALIDADOR DE FERIADOS E FOLGAS
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
-    // Checa se o dia escolhido está no Array de Bloqueados que veio do Firebase
+    
+    // TESTE PARA VER SE ELE SABE OS FERIADOS
+    console.log("Dias bloqueados que chegaram do banco:", blockedDates);
+    console.log("Dia que o cliente escolheu:", selectedDate);
+
     if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas. Por favor, escolha outra data.`);
-      setFormData({ ...formData, date: '' }); // Zera o calendário
+      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas (Folga/Feriado). Por favor, escolha outra data.`);
+      setFormData({ ...formData, date: '' });
     } else {
       setFormData({ ...formData, date: selectedDate });
     }
