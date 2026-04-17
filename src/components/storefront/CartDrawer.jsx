@@ -7,15 +7,17 @@ import { useStorefront } from '../../hooks/useStorefront';
 const MIN_DAYS_AHEAD_ORDER = 7; 
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
-  // AGORA ELE PUXA OS FERIADOS (BLOCKED DATES) DO COFRE DO CARRINHO (ZUSTAND)
-  const { items, addItem, removeItem, getCartTotal, clearCart, blockedDates } = useCartStore();
-  const { submitOnlineOrder } = useStorefront(); 
+  const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
+  const { submitOnlineOrder, fetchBlockedDates } = useStorefront(); 
   
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [lastOrderDetails, setLastOrderDetails] = useState(null);
   const [itemToDelete, setItemToDelete] = useState(null);
+  
+  // OS FERIADOS FICAM AQUI DENTRO AGORA
+  const [blockedDates, setBlockedDates] = useState([]);
 
   const total = getCartTotal();
 
@@ -23,6 +25,13 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
+  // Quando o carrinho abre, ele tenta buscar a lista de feriados
+  useEffect(() => {
+    if (isOpen) {
+      fetchBlockedDates().then(dates => setBlockedDates(dates));
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     
@@ -66,18 +75,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     }
   }, [items, formData.date]);
 
-  // VALIDADOR INFALÍVEL DE FERIADOS
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
     
-    // TESTE NO CONSOLE
-    console.log("Feriados lidos do Cofre Global:", blockedDates);
-    console.log("Dia escolhido:", selectedDate);
-
-    // Checa se o dia escolhido está no Array de Bloqueados que veio do Zustand
     if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas (Folga/Feriado). Por favor, escolha outra data.`);
-      setFormData({ ...formData, date: '' }); // Zera o calendário
+      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas. Por favor, escolha outra data.`);
+      setFormData({ ...formData, date: '' }); 
     } else {
       setFormData({ ...formData, date: selectedDate });
     }
@@ -99,7 +102,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     
     setIsSubmitting(true);
     try {
-      const finalNotes = `${formData.needsBefore ? '[PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
+      const finalNotes = `${formData.needsBefore ? '[🚨 PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
       const orderData = { customerInfo: { ...formData, notes: finalNotes }, items, total };
       const orderId = await submitOnlineOrder(orderData);
 
@@ -124,10 +127,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     finally { setIsSubmitting(false); }
   };
 
-  const handleCloseAndReset = () => {
-    setOrderSuccess(false);
-    onClose();
-  };
+  const handleCloseAndReset = () => { setOrderSuccess(false); onClose(); };
 
   const decreaseQuantity = (item) => { if (item.quantity > 1) addItem(item, -1); else setItemToDelete(item.id); };
   const confirmDelete = () => { removeItem(itemToDelete); setItemToDelete(null); };
