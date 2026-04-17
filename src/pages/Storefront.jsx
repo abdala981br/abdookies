@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, CheckCircle2 } from 'lucide-react';
+import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
@@ -87,7 +87,7 @@ export const Storefront = () => {
       {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
       <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
         <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
-          <CheckCircle2 size={18} /> {toastMessage}
+          {toastMessage}
         </div>
       </div>
 
@@ -141,20 +141,25 @@ export const Storefront = () => {
 
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            
+            {/* O NOVO TEXTO DE INDIQUE E GANHE AQUI */}
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
               <h2 className="text-xl font-black text-brand-dark dark:text-brand-light flex items-center gap-2 mb-6"><Gift /> Programa Indique e Ganhe</h2>
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm text-gray-500 mb-1">A cada 2 amigos que comprarem indicando seu nome:</p>
+                  <p className="text-sm text-gray-500 mb-1">Nas suas primeiras 2 indicações bem-sucedidas:</p>
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Mini Cookie</p>
                 </div>
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm text-gray-500 mb-1">A cada 5 amigos que comprarem indicando seu nome:</p>
+                  <p className="text-sm text-gray-500 mb-1">Ao completar 5 indicações bem-sucedidas:</p>
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Cookie Grande</p>
                 </div>
               </div>
-              <p className="text-sm mt-6 italic text-gray-600 dark:text-gray-400 border-l-2 border-brand-dark pl-3">
-                Regra: O seu amigo precisa colocar o seu nome no campo "Quem te indicou?" no momento em que ele estiver fechando o pedido. Para resgatar o brinde, você precisa adicionar um cookie na sua sacola.
+              
+              <p className="text-sm mt-6 text-gray-600 dark:text-gray-400 border-l-2 border-brand-dark pl-3 font-medium">
+                Como participar: O seu amigo precisa preencher o seu nome no campo "Quem indicou?" ao finalizar o pedido. 
+                Para estar elegível ao brinde, você já deve ser um cliente Abdookies (ter comprado pelo menos 1 Cookie Grande anteriormente). Prêmios resgatáveis apenas uma vez por marco atingido.
               </p>
             </Card>
 
@@ -170,7 +175,7 @@ export const Storefront = () => {
               <Card className="border-t-4 border-blue-500 rounded-2xl h-full">
                 <h2 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><Send /> Caixa de Ideias e Feedbacks</h2>
                 <div className="flex flex-col gap-4">
-                  <Input label="Seu Nome (ou apelido)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
+                  <Input label="Seu Nome Completo (ou @ do Instagram)" value={ideaForm.name} onChange={e => setIdeaForm({...ideaForm, name: e.target.value})} />
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">O que você quer enviar?</label>
                     <select className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all cursor-pointer" value={ideaForm.type} onChange={e => setIdeaForm({...ideaForm, type: e.target.value})}>
@@ -181,14 +186,18 @@ export const Storefront = () => {
                   </div>
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Sua mensagem</label>
-                    <textarea rows={4} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none" placeholder="Conte-nos suas ideias ou feedbacks..." />
+                    <textarea rows={4} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} />
                   </div>
+                  
+                  {/* O NOVO TEXTO DE AUTORIZAÇÃO AQUI */}
                   {ideaForm.type === 'feedback' && (
-                    <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer pt-2">
-                      <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="w-4 h-4 text-brand rounded focus:ring-brand cursor-pointer" /> Vocês podem publicar esse feedback?
+                    <label className="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer pt-2 mt-1 border-t border-gray-100 dark:border-gray-800">
+                      <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="w-4 h-4 text-brand rounded focus:ring-brand cursor-pointer mt-0.5 shrink-0" /> 
+                      <span>Eu autorizo a publicação deste feedback, juntamente com o meu nome/arroba, nas redes sociais e materiais da marca.</span>
                     </label>
                   )}
-                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-50 mt-2 h-14 text-lg bg-brand hover:bg-brand-dark active:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
+
+                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-50 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
                 </div>
