@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap } from 'lucide-react';
+import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
@@ -22,6 +22,9 @@ export const Storefront = () => {
   const [toastMessage, setToastMessage] = useState('');
   const [initialLoad, setInitialLoad] = useState(true);
 
+  const STORE_PHONE = "11952210115";
+  const INSTAGRAM_HANDLE = "abdookies";
+
   useEffect(() => { 
     fetchActiveProducts(); 
     fetchPendingOrders(); 
@@ -30,21 +33,13 @@ export const Storefront = () => {
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
   useEffect(() => {
-    if (initialLoad) {
-      setInitialLoad(false);
-      return;
-    }
+    if (initialLoad) { setInitialLoad(false); return; }
     if (totalItems > 0) {
       setWiggle(true);
       setToastMessage('Item adicionado à sacola!');
-      
       const wiggleTimer = setTimeout(() => setWiggle(false), 500); 
       const toastTimer = setTimeout(() => setToastMessage(''), 2500);
-      
-      return () => {
-        clearTimeout(wiggleTimer);
-        clearTimeout(toastTimer);
-      };
+      return () => { clearTimeout(wiggleTimer); clearTimeout(toastTimer); };
     }
   }, [totalItems]);
 
@@ -78,11 +73,10 @@ export const Storefront = () => {
     const availableStock = (p.stock || 0) - reserved;
     return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
   });
-  
   const toOrder = products;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20 relative">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative">
       
       {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
       <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
@@ -105,7 +99,8 @@ export const Storefront = () => {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-8">
+      {/* O main cresce pra empurrar o footer pra baixo (flex-1) */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
         
         {activeTab === 'menu' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
@@ -141,11 +136,8 @@ export const Storefront = () => {
 
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            
-            {/* O NOVO TEXTO DE INDIQUE E GANHE AQUI */}
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
               <h2 className="text-xl font-black text-brand-dark dark:text-brand-light flex items-center gap-2 mb-6"><Gift /> Programa Indique e Ganhe</h2>
-              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
                   <p className="text-sm text-gray-500 mb-1">Nas suas primeiras 2 indicações bem-sucedidas:</p>
@@ -156,10 +148,8 @@ export const Storefront = () => {
                   <p className="font-black text-lg text-brand-dark dark:text-brand-light">Você ganha 1 Cookie Grande</p>
                 </div>
               </div>
-              
               <p className="text-sm mt-6 text-gray-600 dark:text-gray-400 border-l-2 border-brand-dark pl-3 font-medium">
-                Como participar: O seu amigo precisa preencher o seu nome no campo "Quem indicou?" ao finalizar o pedido. 
-                Para estar elegível ao brinde, você já deve ser um cliente Abdookies (ter comprado pelo menos 1 Cookie Grande anteriormente). Prêmios resgatáveis apenas uma vez por marco atingido.
+                Como participar: O seu amigo precisa preencher o seu nome no campo "Quem indicou?" ao finalizar o pedido. Para estar elegível ao brinde, você já deve ser um cliente Abdookies (ter comprado pelo menos 1 Cookie Grande anteriormente). Prêmios resgatáveis apenas uma vez por marco atingido.
               </p>
             </Card>
 
@@ -189,7 +179,6 @@ export const Storefront = () => {
                     <textarea rows={4} value={ideaForm.text} onChange={e => setIdeaForm({...ideaForm, text: e.target.value})} className="p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all resize-none" placeholder={ideaForm.type === 'feedback' ? "Conta pra gente o que achou..." : "Eu adoraria um cookie sabor..."} />
                   </div>
                   
-                  {/* O NOVO TEXTO DE AUTORIZAÇÃO AQUI */}
                   {ideaForm.type === 'feedback' && (
                     <label className="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer pt-2 mt-1 border-t border-gray-100 dark:border-gray-800">
                       <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="w-4 h-4 text-brand rounded focus:ring-brand cursor-pointer mt-0.5 shrink-0" /> 
@@ -207,7 +196,51 @@ export const Storefront = () => {
         )}
       </main>
 
-      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} storePhone="11952210115" />
+      {/* O NOVO RODAPÉ (FOOTER) PROFISSIONAL */}
+      <footer className="w-full bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 mt-12 pb-safe">
+        <div className="max-w-5xl mx-auto px-6 py-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            
+            {/* Bloco 1: Marca */}
+            <div className="flex flex-col gap-3">
+              <h2 className="text-2xl font-black text-brand-dark dark:text-brand">Abdookies.</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed max-w-xs">
+                Assados com carinho, entregues com amor. O seu momento doce do dia.
+              </p>
+            </div>
+
+            {/* Bloco 2: Contatos Rápidos */}
+            <div className="flex flex-col gap-3">
+              <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Fale com a gente</h3>
+              <a href={`https://wa.me/55${STORE_PHONE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-green-500 transition-colors w-max">
+                <MessageCircle size={18} /> (11) 95221-0115
+              </a>
+              <a href={`https://instagram.com/${INSTAGRAM_HANDLE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 transition-colors w-max">
+                <Instagram size={18} /> @{abdookies}
+              </a>
+              <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
+                <Mail size={18} /> o.abdookie@gmail.com
+              </a>
+            </div>
+
+            {/* Bloco 3: Horários / Infos */}
+            <div className="flex flex-col gap-3">
+              <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Operação</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
+                <span>Retiradas na UNESP</span>
+                <span>Entregas (Bela Vista e Vila Alemã)</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-100 dark:border-gray-800 mt-8 pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-400">
+            <p>© {new Date().getFullYear()} Abdookies. Todos os direitos reservados.</p>
+            <p>Feito com ❤️ para adoçar a sua vida.</p>
+          </div>
+        </div>
+      </footer>
+
+      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} storePhone={STORE_PHONE} />
     </div>
   );
 };
