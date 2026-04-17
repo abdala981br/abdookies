@@ -7,17 +7,14 @@ import { useStorefront } from '../../hooks/useStorefront';
 const MIN_DAYS_AHEAD_ORDER = 7; 
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
-  const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
-  const { submitOnlineOrder, fetchBlockedDates } = useStorefront(); 
+  const { items, addItem, removeItem, getCartTotal, clearCart, blockedDates } = useCartStore();
+  const { submitOnlineOrder } = useStorefront(); 
   
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [lastOrderDetails, setLastOrderDetails] = useState(null);
   const [itemToDelete, setItemToDelete] = useState(null);
-  
-  // OS FERIADOS FICAM AQUI DENTRO AGORA
-  const [blockedDates, setBlockedDates] = useState([]);
 
   const total = getCartTotal();
 
@@ -25,13 +22,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
   
-  // Quando o carrinho abre, ele tenta buscar a lista de feriados
-  useEffect(() => {
-    if (isOpen) {
-      fetchBlockedDates().then(dates => setBlockedDates(dates));
-    }
-  }, [isOpen]);
-
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     
@@ -77,10 +67,9 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
-    
     if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas. Por favor, escolha outra data.`);
-      setFormData({ ...formData, date: '' }); 
+      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas (Folga/Feriado). Por favor, escolha outra data.`);
+      setFormData({ ...formData, date: '' });
     } else {
       setFormData({ ...formData, date: selectedDate });
     }
@@ -94,7 +83,13 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const handleCheckout = async (e) => {
     e.preventDefault();
     if (items.length === 0) return;
-    if (formData.date < minDate || formData.date > maxDate) return alert(`A data não confere com as regras da loja.`);
+
+    // VALIDAÇÕES MANUAIS (Para não depender do HTML required)
+    if (!formData.name.trim()) return alert("Por favor, preencha o seu Nome Completo!");
+    if (!formData.phone.trim() || formData.phone.length < 10) return alert("Por favor, preencha um número de WhatsApp válido com DDD.");
+    if (!formData.date) return alert("Por favor, escolha uma Data para o pedido.");
+
+    if (formData.date < minDate || formData.date > maxDate) return alert(`A data não confere com as regras da loja. Escolha um dia entre ${minDate.split('-').reverse().join('/')} e ${maxDate.split('-').reverse().join('/')}.`);
     
     if (blockedDates && blockedDates.includes(formData.date)) {
       return alert("Esta data é um feriado/folga da loja. Escolha outro dia!");
@@ -123,11 +118,14 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       clearCart();
       setOrderSuccess(true);
       window.open(`https://wa.me/55${storePhone}?text=${encodeURIComponent(text)}`, '_blank');
-    } catch (error) { alert("Erro ao processar o pedido."); } 
+    } catch (error) { alert("Erro ao processar o pedido. Tente novamente."); } 
     finally { setIsSubmitting(false); }
   };
 
-  const handleCloseAndReset = () => { setOrderSuccess(false); onClose(); };
+  const handleCloseAndReset = () => {
+    setOrderSuccess(false);
+    onClose();
+  };
 
   const decreaseQuantity = (item) => { if (item.quantity > 1) addItem(item, -1); else setItemToDelete(item.id); };
   const confirmDelete = () => { removeItem(itemToDelete); setItemToDelete(null); };
@@ -202,15 +200,15 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             </div>
 
             {items.length > 0 && (
-              <form onSubmit={handleCheckout} className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
+              <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-3">
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Nome Completo</label>
-                    <input required type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
+                    <input type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
                   </div>
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">WhatsApp (DDD)</label>
-                    <input required type="tel" inputMode="numeric" value={formData.phone} onChange={handlePhoneChange} placeholder="Ex: 11999999999" className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
+                    <input type="tel" inputMode="numeric" value={formData.phone} onChange={handlePhoneChange} placeholder="Ex: 11999999999" className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
                   </div>
                   <div className="flex flex-col gap-0.5 col-span-2">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Quem indicou? (Opcional)</label>
@@ -221,7 +219,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                 <div className="flex gap-2 items-center justify-between mb-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-xl border border-gray-200 dark:border-gray-700">
                   <div className="flex flex-col w-1/2 pr-2 border-r border-gray-200 dark:border-gray-700">
                     <label className="text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-wider">Data do Pedido</label>
-                    <input required type="date" min={minDate} max={maxDate} value={formData.date} onChange={handleDateChange} className="bg-transparent text-sm font-bold text-gray-900 dark:text-white outline-none" />
+                    <input type="date" min={minDate} max={maxDate} value={formData.date} onChange={handleDateChange} className="bg-transparent text-sm font-bold text-gray-900 dark:text-white outline-none" />
                   </div>
                   <div className="flex flex-col gap-1 w-1/2 pl-2">
                     <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData({...formData, deliveryType: 'retirada'})} /> Retirar na Unesp</label>
@@ -245,10 +243,15 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   <span className="text-2xl font-black text-brand-dark">R$ {total.toFixed(2)}</span>
                 </div>
 
-                <Button type="submit" className="w-full h-12 text-base shadow-lg" disabled={isSubmitting}>
+                <button 
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCheckout(e); }} 
+                  disabled={isSubmitting} 
+                  className="w-full h-14 text-lg bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
                   {isSubmitting ? 'Processando...' : 'Finalizar Pedido'}
-                </Button>
-              </form>
+                </button>
+              </div>
             )}
           </>
         )}
