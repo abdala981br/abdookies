@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail } from 'lucide-react';
+import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2 } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
@@ -33,13 +33,21 @@ export const Storefront = () => {
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
   useEffect(() => {
-    if (initialLoad) { setInitialLoad(false); return; }
+    if (initialLoad) {
+      setInitialLoad(false);
+      return;
+    }
     if (totalItems > 0) {
       setWiggle(true);
       setToastMessage('Item adicionado à sacola!');
+      
       const wiggleTimer = setTimeout(() => setWiggle(false), 500); 
       const toastTimer = setTimeout(() => setToastMessage(''), 2500);
-      return () => { clearTimeout(wiggleTimer); clearTimeout(toastTimer); };
+      
+      return () => {
+        clearTimeout(wiggleTimer);
+        clearTimeout(toastTimer);
+      };
     }
   }, [totalItems]);
 
@@ -73,6 +81,7 @@ export const Storefront = () => {
     const availableStock = (p.stock || 0) - reserved;
     return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
   });
+  
   const toOrder = products;
 
   return (
@@ -81,7 +90,7 @@ export const Storefront = () => {
       {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
       <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
         <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
-          {toastMessage}
+          <CheckCircle2 size={18} /> {toastMessage}
         </div>
       </div>
 
@@ -216,10 +225,10 @@ export const Storefront = () => {
                 <MessageCircle size={18} /> (11) 95221-0115
               </a>
               <a href={`https://instagram.com/${INSTAGRAM_HANDLE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 transition-colors w-max">
-                <Instagram size={18} /> @{abdookies}
+                <Instagram size={18} /> @{INSTAGRAM_HANDLE}
               </a>
-              <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
-                <Mail size={18} /> o.abdookie@gmail.com
+              <a href="mailto:contato@abdookies.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
+                <Mail size={18} /> contato@abdookies.com
               </a>
             </div>
 
@@ -227,7 +236,7 @@ export const Storefront = () => {
             <div className="flex flex-col gap-3">
               <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Operação</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
-                <span>Retiradas na UNESP</span>
+                <span>Retiradas nos predios/departamentos centrais da UNESP RC</span>
                 <span>Entregas (Bela Vista e Vila Alemã)</span>
               </p>
             </div>
