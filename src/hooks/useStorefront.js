@@ -1,14 +1,11 @@
 import { useState, useCallback } from 'react';
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../services/firebase';
-import { useCartStore } from './useCartStore'; // NOVO IMPORT!
 
 export const useStorefront = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
-  
-  const setBlockedDates = useCartStore(state => state.setBlockedDates);
 
   const fetchActiveProducts = useCallback(async () => {
     if (!adminUid) return;
@@ -17,20 +14,20 @@ export const useStorefront = () => {
       const q = query(collection(db, `admins/${adminUid}/products`), where("visible", "==", true));
       const snapshot = await getDocs(q);
       setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      
-      const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
-      
-      if (calSnap.exists()) {
-        const dates = calSnap.data().blockedDates || [];
-        setBlockedDates(dates); // JOGA PRO COFRE GLOBAL!
-      }
-
     } catch (error) {
-      console.error("Erro ao carregar loja:", error);
+      console.error("Erro ao carregar catálogo:", error);
     } finally {
       setLoading(false);
     }
-  }, [setBlockedDates]);
+  }, []);
+
+  const fetchBlockedDates = async () => {
+    if (!adminUid) return [];
+    try {
+      const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
+      return calSnap.exists() ? (calSnap.data().blockedDates || []) : [];
+    } catch (error) { return []; }
+  };
 
   const submitOnlineOrder = async (orderData) => {
     try {
@@ -65,5 +62,5 @@ export const useStorefront = () => {
     } catch (error) { return false; }
   };
 
-  return { products, loading, fetchActiveProducts, submitOnlineOrder, submitIdea };
+  return { products, loading, fetchActiveProducts, fetchBlockedDates, submitOnlineOrder, submitIdea };
 };
