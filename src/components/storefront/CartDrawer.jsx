@@ -7,63 +7,56 @@ import { useStorefront } from '../../hooks/useStorefront';
 const MIN_DAYS_AHEAD_ORDER = 7; 
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
-  // 1. DADOS GLOBAIS (Zustand & Firebase)
-  const { items, addItem, removeItem, getCartTotal, clearCart, blockedDates } = useCartStore();
-  const { submitOnlineOrder } = useStorefront(); 
+  const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
   
-  // 2. ESTADOS DO COMPONENTE
+  // 🚨 O PULO DO GATO: O Carrinho agora ESCUTA os feriados em tempo real!
+  const { submitOnlineOrder, blockedDates } = useStorefront(); 
+  
   const [formData, setFormData] = useState({ 
     name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false 
   });
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [lastOrderDetails, setLastOrderDetails] = useState(null);
   const [itemToDelete, setItemToDelete] = useState(null);
 
-  // 3. ESTADOS DA INTELIGÊNCIA DO CALENDÁRIO
+  const total = getCartTotal();
+
   const [minDate, setMinDate] = useState('');
   const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
-  const total = getCartTotal();
   
-  // 4. EFEITO DE MATEMÁTICA DE DATAS E ESTOQUE
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     
-    // Por padrão, a loja assume Pronta Entrega (hoje até daqui a 5 dias)
     let requiredMinDate = todayStr; 
     let requiredMaxDateObj = new Date();
     requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
     
     let outOfStockFound = false;
 
-    // Vasculha o carrinho
     items.forEach(item => {
       const requestedQty = item.quantity;
       const availableQty = item.availableStock || 0; 
       const isExceedingStock = requestedQty > availableQty;
 
-      // Se o cliente pediu ALGO que excedeu a Pronta Entrega
       if (!item.isReadyToGo || isExceedingStock) {
         outOfStockFound = true;
         let targetDateStr = '';
         
         if (item.nextBatchDate && item.nextBatchDate > todayStr) {
-          // Se tem fornada agendada pro futuro, trava na fornada
           targetDateStr = item.nextBatchDate;
         } else {
-          // Se não tem fornada, o prazo de produção pula para 7 DIAS
           const minAheadObj = new Date();
           minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD_ORDER); 
           targetDateStr = minAheadObj.toISOString().split('T')[0];
         }
         
-        // Mantém sempre a data mais distante exigida
         if (requiredMinDate < targetDateStr) {
           requiredMinDate = targetDateStr;
         }
         
-        // Pula o limite máximo para 3 semanas
         requiredMaxDateObj = new Date();
         requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
       }
@@ -73,18 +66,17 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setMinDate(requiredMinDate);
     setMaxDate(requiredMaxDateObj.toISOString().split('T')[0]);
     
-    // Se a data que o cliente já preencheu ficou "no passado" devido à regra, limpa o campo
     if (formData.date && (formData.date < requiredMinDate || formData.date > requiredMaxDateObj.toISOString().split('T')[0])) {
       setFormData(prev => ({ ...prev, date: '' }));
     }
   }, [items, formData.date]);
 
-  // 5. FUNÇÕES DE MANIPULAÇÃO (INPUTS)
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
     
+    // VERIFICA SE O DIA ESCOLHIDO BATE COM O ARRAY QUE VEIO DO FIREBASE!
     if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas (Folga/Feriado). Por favor, escolha outra data.`);
+      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas. Por favor, escolha outra data.`);
       setFormData(prev => ({ ...prev, date: '' }));
     } else {
       setFormData(prev => ({ ...prev, date: selectedDate }));
@@ -96,27 +88,10 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setFormData(prev => ({...prev, phone: onlyNums}));
   };
 
-  const decreaseQuantity = (item) => {
-    if (item.quantity > 1) addItem(item, -1);
-    else setItemToDelete(item.id);
-  };
-
-  const confirmDelete = () => {
-    removeItem(itemToDelete);
-    setItemToDelete(null);
-  };
-
-  const handleCloseAndReset = () => {
-    setOrderSuccess(false);
-    onClose();
-  };
-
-  // 6. FUNÇÃO DE FECHAMENTO (CHECKOUT BLINDADO)
   const handleCheckout = async (e) => {
     e.preventDefault();
     if (items.length === 0) return;
 
-    // Validações de segurança antes de conectar com o banco
     if (!formData.name.trim()) return alert("Por favor, preencha o seu Nome Completo.");
     if (!formData.phone.trim() || formData.phone.length < 10) return alert("Por favor, preencha um WhatsApp válido com DDD.");
     if (!formData.date) return alert("Por favor, escolha a data de entrega desejada.");
@@ -124,6 +99,8 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     if (formData.date < minDate || formData.date > maxDate) {
       return alert(`As regras da loja mudaram. Escolha uma data entre ${minDate.split('-').reverse().join('/')} e ${maxDate.split('-').reverse().join('/')}.`);
     }
+    
+    // A TRAVA DE SEGURANÇA MÁXIMA NA HORA DO BOTÃO FINAL!
     if (blockedDates && blockedDates.includes(formData.date)) {
       return alert("A data selecionada é uma folga da loja. Escolha outro dia.");
     }
@@ -131,13 +108,11 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setIsSubmitting(true);
     
     try {
-      const finalNotes = `${formData.needsBefore ? '[CLIENTE SOLICITOU ANTES DO PRAZO] ' : ''}${formData.notes}`;
+      const finalNotes = `${formData.needsBefore ? '[🚨 SOLICITOU PARA ANTES DO PRAZO] ' : ''}${formData.notes}`;
       const orderData = { customerInfo: { ...formData, notes: finalNotes }, items, total };
       
-      // Envia para o banco e desconta estoque real
       const orderId = await submitOnlineOrder(orderData);
 
-      // Formata a mensagem para o WhatsApp
       let text = `*NOVO PEDIDO (Site)* - #${orderId.slice(0,5)}\n\n`;
       text += `*Cliente:* ${formData.name}\n`;
       text += `*WhatsApp:* ${formData.phone}\n`;
@@ -166,14 +141,27 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     }
   };
 
-  // 7. RENDERIZAÇÃO
+  const handleCloseAndReset = () => {
+    setOrderSuccess(false);
+    onClose();
+  };
+
+  const decreaseQuantity = (item) => {
+    if (item.quantity > 1) addItem(item, -1);
+    else setItemToDelete(item.id);
+  };
+
+  const confirmDelete = () => {
+    removeItem(itemToDelete);
+    setItemToDelete(null);
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4">
       <div className="bg-white dark:bg-gray-900 w-full max-w-md h-full md:rounded-2xl shadow-2xl flex flex-col relative overflow-hidden">
         
-        {/* TELA DE SUCESSO */}
         {orderSuccess ? (
           <div className="absolute inset-0 z-10 bg-white dark:bg-gray-900 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-300">
             <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6">
@@ -193,17 +181,14 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
           </div>
         ) : (
           
-          /* CARRINHO DE COMPRAS */
           <div className="flex flex-col h-full">
             <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
               <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800 dark:text-white"><ShoppingBag /> Sua Sacola</h2>
               <button onClick={onClose} className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-full hover:bg-gray-200"><X size={20}/></button>
             </div>
 
-            {/* LISTA DE ITENS */}
             <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900 relative">
               
-              {/* MODAL INTERNO DE REMOÇÃO */}
               {itemToDelete && (
                 <div className="absolute inset-0 bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-6 animate-in fade-in duration-200">
                   <p className="font-bold text-gray-800 dark:text-white mb-4 text-center">Remover o item da sacola?</p>
@@ -245,13 +230,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
               )})}
             </div>
 
-            {/* FORMULÁRIO DE CHECKOUT COMPACTO */}
             {items.length > 0 && (
               <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-3">
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Nome Completo</label>
-                    <input type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
+                    <input type="text" value={formData.name} onChange={e => setFormData(prev => ({...prev, name: e.target.value}))} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
                   </div>
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">WhatsApp (DDD)</label>
@@ -259,7 +243,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   </div>
                   <div className="flex flex-col gap-0.5 col-span-2">
                     <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Quem indicou? (Opcional)</label>
-                    <input type="text" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
+                    <input type="text" value={formData.referredBy} onChange={e => setFormData(prev => ({...prev, referredBy: e.target.value}))} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
                   </div>
                 </div>
 
@@ -269,19 +253,19 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                     <input type="date" min={minDate} max={maxDate} value={formData.date} onChange={handleDateChange} className="bg-transparent text-sm font-bold text-gray-900 dark:text-white outline-none" />
                   </div>
                   <div className="flex flex-col gap-1 w-1/2 pl-2">
-                    <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData({...formData, deliveryType: 'retirada'})} /> Retirar na Unesp</label>
-                    <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'entrega'} onChange={() => setFormData({...formData, deliveryType: 'entrega'})} /> Receber (Tx. R$2)</label>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData(prev => ({...prev, deliveryType: 'retirada'}))} /> Retirar na Unesp</label>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'entrega'} onChange={() => setFormData(prev => ({...prev, deliveryType: 'entrega'}))} /> Receber (Tx. R$2)</label>
                   </div>
                 </div>
 
                 <div className="mb-4">
                   <label className="flex items-center gap-2 cursor-pointer mb-2 text-xs font-bold text-gray-600 dark:text-gray-400">
-                    <input type="checkbox" checked={formData.needsBefore} onChange={e => setFormData({...formData, needsBefore: e.target.checked})} className="w-3.5 h-3.5 rounded text-brand focus:ring-brand" />
+                    <input type="checkbox" checked={formData.needsBefore} onChange={e => setFormData(prev => ({...prev, needsBefore: e.target.checked}))} className="w-3.5 h-3.5 rounded text-brand focus:ring-brand" />
                     Queria o pedido ANTES dessa data (Sujeito a análise)
                   </label>
                   <div className="flex flex-col gap-0.5 relative">
                     <FileText size={14} className="absolute top-2.5 left-2 text-gray-400" />
-                    <textarea rows={2} value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} className="pl-7 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand resize-none" placeholder="Adicionar observações..." />
+                    <textarea rows={2} value={formData.notes} onChange={e => setFormData(prev => ({...prev, notes: e.target.value}))} className="pl-7 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand resize-none" placeholder="Adicionar observações..." />
                   </div>
                 </div>
 
