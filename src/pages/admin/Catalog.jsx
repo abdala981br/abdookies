@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, Eye, EyeOff, Package, Target, CalendarOff, Store } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, EyeOff, Package, Target, CalendarOff, Store, ArrowRight } from 'lucide-react';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useInventory } from '../../hooks/useInventory';
 import { useOperations } from '../../hooks/useOperations'; 
@@ -9,7 +9,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
 export const Catalog = () => {
-  const { products, blockedDates, loading, fetchProducts, addProduct, updateProduct, deleteProduct, toggleBlockedDate } = useCatalog();
+  const { products, blockedDates, loading, fetchProducts, addProduct, updateProduct, deleteProduct, addBlockedPeriod, removeBlockedPeriod } = useCatalog();
   const { ingredients, baseRecipes, fetchInventory } = useInventory();
   const { pendingOrders, fetchPendingOrders } = useOperations(); 
   
@@ -17,8 +17,10 @@ export const Catalog = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
   const [formData, setFormData] = useState({ name: '', description: '', price: '', type: 'individual', visible: true, recipeItems: [] });
+
+  // ESTADOS DO NOVO CALENDÁRIO
+  const [periodForm, setPeriodForm] = useState({ startDate: '', endDate: '', reason: '' });
 
   useEffect(() => { fetchProducts(); fetchInventory(); fetchPendingOrders(); }, [fetchProducts, fetchInventory, fetchPendingOrders]);
 
@@ -41,15 +43,14 @@ export const Catalog = () => {
     finally { setIsSubmitting(false); }
   };
 
-  const handleToggleVisibility = async (product) => updateProduct(product.id, { visible: !product.visible });
-  const handleDelete = async (id) => { if (window.confirm("Excluir?")) await deleteProduct(id); };
-
-  const addRecipeItem = (e) => {
-    const value = e.target.value;
-    if (!value) return;
-    const [type, id] = value.split('|'); 
-    const exists = formData.recipeItems.find(i => i.id === id);
-    if (!exists) setFormData({ ...formData, recipeItems: [...formData.recipeItems, { id, type, amount: 0 }] });
+  const handleAddPeriod = () => {
+    if(!periodForm.startDate || !periodForm.reason) return alert("Preencha o motivo e pelo menos a data inicial.");
+    addBlockedPeriod({
+      startDate: periodForm.startDate,
+      endDate: periodForm.endDate || periodForm.startDate, // Se não tiver data final, é só 1 dia
+      reason: periodForm.reason
+    });
+    setPeriodForm({ startDate: '', endDate: '', reason: '' });
   };
 
   const getReservedCount = (productName) => {
@@ -96,7 +97,6 @@ export const Catalog = () => {
                         </div>
                       </div>
                     )}
-
                     <div className="p-5 flex flex-col flex-1">
                       <div className="flex justify-between items-start mb-2">
                         <h3 className="font-bold text-lg text-gray-800 dark:text-white">{product.name}</h3>
@@ -118,26 +118,43 @@ export const Catalog = () => {
             </div>
           )}
 
+          {/* A NOVA ABA DE FOLGAS INTELIGENTE */}
           {activeTab === 'calendar' && (
-            <Card className="flex flex-col gap-6 p-6">
-              <div><h2 className="text-lg font-bold flex items-center gap-2 mb-2"><CalendarOff className="text-red-500"/> Bloquear Datas na Loja</h2><p className="text-sm text-gray-500">Datas adicionadas aqui ficarão inativas no carrinho de compras do cliente. Ideal para suas folgas.</p></div>
-              <div className="flex flex-wrap items-center gap-4 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-                <Input type="date" id="datePicker" className="bg-white dark:bg-gray-900" />
-                <Button onClick={() => { const d = document.getElementById('datePicker').value; if(d) { toggleBlockedDate(d); document.getElementById('datePicker').value = ''; } }} className="bg-red-500 hover:bg-red-600">Bloquear Data</Button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-                {blockedDates.length === 0 ? <p className="text-gray-400">Nenhum dia bloqueado.</p> : blockedDates.sort().map(d => (
-                  <div key={d} className="flex justify-between items-center bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg border border-red-200 dark:border-red-800/50 font-bold text-sm">
-                    <span>{d.split('-').reverse().join('/')}</span><button onClick={() => toggleBlockedDate(d)} className="hover:text-red-800"><Trash2 size={16}/></button>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <Card className="lg:col-span-1 flex flex-col gap-4 h-max">
+                <div>
+                  <h2 className="text-lg font-bold flex items-center gap-2 mb-1"><CalendarOff className="text-red-500"/> Adicionar Bloqueio</h2>
+                  <p className="text-xs text-gray-500 mb-4">Crie um aviso que bloqueará a loja na data específica.</p>
+                </div>
+                <Input label="Motivo (Ex: Férias Coletivas)" value={periodForm.reason} onChange={e => setPeriodForm({...periodForm, reason: e.target.value})} />
+                <div className="flex gap-2">
+                  <div className="flex-1"><Input type="date" label="A partir do dia" value={periodForm.startDate} onChange={e => setPeriodForm({...periodForm, startDate: e.target.value})} /></div>
+                  <div className="flex-1"><Input type="date" label="Até o dia (Opcional)" value={periodForm.endDate} onChange={e => setPeriodForm({...periodForm, endDate: e.target.value})} min={periodForm.startDate} /></div>
+                </div>
+                <Button onClick={handleAddPeriod} className="bg-red-500 hover:bg-red-600 mt-2">Bloquear Agenda</Button>
+              </Card>
+
+              <div className="lg:col-span-2 flex flex-col gap-3">
+                <h2 className="text-lg font-bold mb-2 text-gray-800 dark:text-white">Períodos Indisponíveis Ativos</h2>
+                {blockedDates.length === 0 ? <p className="text-gray-400">Nenhum bloqueio cadastrado.</p> : blockedDates.sort((a,b) => a.startDate.localeCompare(b.startDate)).map(period => (
+                  <div key={period.id} className="flex justify-between items-center bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800/50">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-red-700 dark:text-red-400">{period.reason}</span>
+                      <span className="text-sm font-bold text-gray-600 dark:text-gray-400 flex items-center gap-2 mt-1">
+                        {period.startDate.split('-').reverse().join('/')} 
+                        {period.startDate !== period.endDate && <><ArrowRight size={14}/> {period.endDate.split('-').reverse().join('/')}</>}
+                      </span>
+                    </div>
+                    <button onClick={() => removeBlockedPeriod(period.id)} className="p-2 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg"><Trash2 size={20}/></button>
                   </div>
                 ))}
               </div>
-            </Card>
+            </div>
           )}
         </>
       )}
 
-      {/* MODAL DE EDIÇÃO DE PRODUTO IGUAL AO QUE JÁ TINHA */}
+      {/* MODAL FICHA TÉCNICA (Intacto) */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Editar Produto" : "Novo Produto"}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Produto" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
