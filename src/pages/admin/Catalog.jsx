@@ -19,7 +19,6 @@ export const Catalog = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({ name: '', description: '', price: '', type: 'individual', visible: true, recipeItems: [] });
 
-  // ESTADOS DO NOVO CALENDÁRIO
   const [periodForm, setPeriodForm] = useState({ startDate: '', endDate: '', reason: '' });
 
   useEffect(() => { fetchProducts(); fetchInventory(); fetchPendingOrders(); }, [fetchProducts, fetchInventory, fetchPendingOrders]);
@@ -43,11 +42,20 @@ export const Catalog = () => {
     finally { setIsSubmitting(false); }
   };
 
+  // A FUNÇÃO QUE FALTAVA ESTÁ AQUI!!!
+  const addRecipeItem = (e) => {
+    const value = e.target.value;
+    if (!value) return;
+    const [type, id] = value.split('|'); 
+    const exists = formData.recipeItems.find(i => i.id === id);
+    if (!exists) setFormData({ ...formData, recipeItems: [...formData.recipeItems, { id, type, amount: 0 }] });
+  };
+
   const handleAddPeriod = () => {
     if(!periodForm.startDate || !periodForm.reason) return alert("Preencha o motivo e pelo menos a data inicial.");
     addBlockedPeriod({
       startDate: periodForm.startDate,
-      endDate: periodForm.endDate || periodForm.startDate, // Se não tiver data final, é só 1 dia
+      endDate: periodForm.endDate || periodForm.startDate, 
       reason: periodForm.reason
     });
     setPeriodForm({ startDate: '', endDate: '', reason: '' });
@@ -58,6 +66,9 @@ export const Catalog = () => {
     pendingOrders.forEach(order => { if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; }); });
     return count;
   };
+
+  const handleToggleVisibility = async (product) => updateProduct(product.id, { visible: !product.visible });
+  const handleDelete = async (id) => { if (window.confirm("Excluir?")) await deleteProduct(id); };
 
   return (
     <div className="flex flex-col gap-6">
@@ -118,7 +129,6 @@ export const Catalog = () => {
             </div>
           )}
 
-          {/* A NOVA ABA DE FOLGAS INTELIGENTE */}
           {activeTab === 'calendar' && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-1 flex flex-col gap-4 h-max">
@@ -154,7 +164,6 @@ export const Catalog = () => {
         </>
       )}
 
-      {/* MODAL FICHA TÉCNICA (Intacto) */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Editar Produto" : "Novo Produto"}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Produto" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
