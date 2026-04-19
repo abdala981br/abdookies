@@ -1,32 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake, Minus, Plus, AlertTriangle, FileText } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../../services/firebase';
 import { Button } from '../ui/Button';
 import { useCartStore } from '../../hooks/useCartStore';
 import { useStorefront } from '../../hooks/useStorefront';
 
 const MIN_DAYS_AHEAD_ORDER = 7; 
+const ADMIN_UID = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
 export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const { items, addItem, removeItem, getCartTotal, clearCart } = useCartStore();
+  const { submitOnlineOrder } = useStorefront(); 
   
-  // 🚨 O PULO DO GATO: O Carrinho agora ESCUTA os feriados em tempo real!
-  const { submitOnlineOrder, blockedDates } = useStorefront(); 
-  
-  const [formData, setFormData] = useState({ 
-    name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false 
-  });
-  
+  const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', deliveryType: 'retirada', date: '', notes: '', needsBefore: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [lastOrderDetails, setLastOrderDetails] = useState(null);
   const [itemToDelete, setItemToDelete] = useState(null);
 
-  const total = getCartTotal();
+  // A VARIÁVEL QUE GUARDA AS FOLGAS (Lida direto no Carrinho)
+  const [blockedDates, setBlockedDates] = useState([]);
 
+  const total = getCartTotal();
   const [minDate, setMinDate] = useState('');
   const [maxDate, setMaxDate] = useState('');
   const [hasOutOfStock, setHasOutOfStock] = useState(false);
+
+  // 1. BUSCA AS FOLGAS DO FIREBASE NA HORA QUE ABRE A SACOLA!
+  useEffect(() => {
+    if (isOpen) {
+      const fetchBlocked = async () => {
+        try {
+          const calSnap = await getDoc(doc(db, `admins/${ADMIN_UID}/config`, 'calendar'));
+          if (calSnap.exists()) {
+            setBlockedDates(calSnap.data().blockedDates || []);
+          }
+        } catch (error) { console.error("Erro ao puxar folgas:", error); }
+      };
+      fetchBlocked();
+    }
+  }, [isOpen]);
   
+  // 2. LÓGICA MATEMÁTICA DE DATAS (Pronta Entrega vs Encomenda)
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     
@@ -53,9 +69,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
           targetDateStr = minAheadObj.toISOString().split('T')[0];
         }
         
-        if (requiredMinDate < targetDateStr) {
-          requiredMinDate = targetDateStr;
-        }
+        if (requiredMinDate < targetDateStr) requiredMinDate = targetDateStr;
         
         requiredMaxDateObj = new Date();
         requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
@@ -71,13 +85,13 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     }
   }, [items, formData.date]);
 
+  // 3. A TRAVA DO CALENDÁRIO
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
     
-    // VERIFICA SE O DIA ESCOLHIDO BATE COM O ARRAY QUE VEIO DO FIREBASE!
-    if (blockedDates && blockedDates.includes(selectedDate)) {
-      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas. Por favor, escolha outra data.`);
-      setFormData(prev => ({ ...prev, date: '' }));
+    if (blockedDates.includes(selectedDate)) {
+      alert(`Atenção: O dia ${selectedDate.split('-').reverse().join('/')} está indisponível na nossa agenda de entregas (Folga/Feriado). Por favor, escolha outra data.`);
+      setFormData(prev => ({ ...prev, date: '' })); 
     } else {
       setFormData(prev => ({ ...prev, date: selectedDate }));
     }
@@ -88,29 +102,29 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setFormData(prev => ({...prev, phone: onlyNums}));
   };
 
+  // 4. A TRAVA FINAL E ENVIO DO PEDIDO
   const handleCheckout = async (e) => {
     e.preventDefault();
     if (items.length === 0) return;
 
+    // Validações Manuais (Sem "required" no HTML para não travar o Safari)
     if (!formData.name.trim()) return alert("Por favor, preencha o seu Nome Completo.");
     if (!formData.phone.trim() || formData.phone.length < 10) return alert("Por favor, preencha um WhatsApp válido com DDD.");
-    if (!formData.date) return alert("Por favor, escolha a data de entrega desejada.");
+    if (!formData.date) return alert("Por favor, escolha uma Data de entrega/retirada.");
 
     if (formData.date < minDate || formData.date > maxDate) {
-      return alert(`As regras da loja mudaram. Escolha uma data entre ${minDate.split('-').reverse().join('/')} e ${maxDate.split('-').reverse().join('/')}.`);
+      return alert(`A data não confere com as regras da loja. Escolha um dia entre ${minDate.split('-').reverse().join('/')} e ${maxDate.split('-').reverse().join('/')}.`);
     }
     
-    // A TRAVA DE SEGURANÇA MÁXIMA NA HORA DO BOTÃO FINAL!
-    if (blockedDates && blockedDates.includes(formData.date)) {
-      return alert("A data selecionada é uma folga da loja. Escolha outro dia.");
+    // Confere DE NOVO se a pessoa tentou hackear e colocar o dia da sua folga
+    if (blockedDates.includes(formData.date)) {
+      return alert("Esta data é um feriado/folga da loja. Escolha outro dia!");
     }
     
     setIsSubmitting(true);
-    
     try {
-      const finalNotes = `${formData.needsBefore ? '[🚨 SOLICITOU PARA ANTES DO PRAZO] ' : ''}${formData.notes}`;
+      const finalNotes = `${formData.needsBefore ? '[🚨 PRECISA ANTES DO PRAZO] ' : ''}${formData.notes}`;
       const orderData = { customerInfo: { ...formData, notes: finalNotes }, items, total };
-      
       const orderId = await submitOnlineOrder(orderData);
 
       let text = `*NOVO PEDIDO (Site)* - #${orderId.slice(0,5)}\n\n`;
@@ -119,20 +133,16 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
       if (formData.referredBy) text += `*Indicado por:* ${formData.referredBy}\n`;
       text += `*Tipo:* ${formData.deliveryType.toUpperCase()} para o dia ${formData.date.split('-').reverse().join('/')}\n`;
       
-      if (formData.needsBefore) text += `\n🚨 *ALERTA: O cliente pediu o pedido ANTES da data prevista!*\n`;
+      if (formData.needsBefore) text += `\n🚨 *ALERTA: O cliente marcou que precisa do pedido ANTES desta data!*\n`;
       if (formData.notes) text += `\n📝 *OBS:* ${formData.notes}\n`;
 
       text += `\n*ITENS:*\n`;
-      items.forEach(i => { 
-        const status = i.quantity > (i.availableStock || 0) ? '(ENCOMENDA)' : '(PRONTA ENTREGA)';
-        text += `• ${i.quantity}x ${i.name} ${status} - R$ ${(i.price * i.quantity).toFixed(2)}\n`; 
-      });
+      items.forEach(i => { text += `• ${i.quantity}x ${i.name} ${i.quantity > (i.availableStock || 0) ? '(ENCOMENDA)' : '(PRONTA ENTREGA)'} - R$ ${(i.price * i.quantity).toFixed(2)}\n`; });
       text += `\n*TOTAL ESTIMADO: R$ ${total.toFixed(2)}*`;
 
       setLastOrderDetails({ id: orderId.slice(0,5), name: formData.name, total });
       clearCart();
       setOrderSuccess(true);
-      
       window.open(`https://wa.me/55${storePhone}?text=${encodeURIComponent(text)}`, '_blank');
     } catch (error) { 
       alert("Erro ao processar o pedido. Tente novamente."); 
@@ -146,15 +156,8 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     onClose();
   };
 
-  const decreaseQuantity = (item) => {
-    if (item.quantity > 1) addItem(item, -1);
-    else setItemToDelete(item.id);
-  };
-
-  const confirmDelete = () => {
-    removeItem(itemToDelete);
-    setItemToDelete(null);
-  };
+  const decreaseQuantity = (item) => { if (item.quantity > 1) addItem(item, -1); else setItemToDelete(item.id); };
+  const confirmDelete = () => { removeItem(itemToDelete); setItemToDelete(null); };
 
   if (!isOpen) return null;
 
@@ -162,20 +165,17 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4">
       <div className="bg-white dark:bg-gray-900 w-full max-w-md h-full md:rounded-2xl shadow-2xl flex flex-col relative overflow-hidden">
         
+        {/* TELA DE SUCESSO */}
         {orderSuccess ? (
           <div className="absolute inset-0 z-10 bg-white dark:bg-gray-900 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-300">
-            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6">
-              <HeartHandshake size={40} />
-            </div>
+            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6"><HeartHandshake size={40} /></div>
             <h2 className="text-2xl font-black text-gray-800 dark:text-white mb-2">Pedido Recebido!</h2>
             <p className="text-gray-500 dark:text-gray-400 mb-8">Sua solicitação está conosco e logo será confirmada.</p>
-            
             <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl w-full mb-8 border border-gray-100 dark:border-gray-700">
               <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1">Resumo da Solicitação</p>
               <div className="flex justify-between text-sm text-gray-500 mb-1"><span>Pedido:</span><span className="font-bold">#{lastOrderDetails?.id}</span></div>
               <div className="flex justify-between text-sm text-gray-500"><span>Valor Estimado:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
             </div>
-
             <p className="text-xs text-gray-500 italic mb-8 px-2 font-medium">Aguarde o nosso contato pelo WhatsApp para a confirmação dos detalhes e do pagamento. Recebemos o seu pedido com segurança.</p>
             <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
@@ -188,7 +188,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 bg-white dark:bg-gray-900 relative">
-              
               {itemToDelete && (
                 <div className="absolute inset-0 bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-6 animate-in fade-in duration-200">
                   <p className="font-bold text-gray-800 dark:text-white mb-4 text-center">Remover o item da sacola?</p>
@@ -220,11 +219,11 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
                   <div className="flex justify-between items-center bg-gray-50 dark:bg-gray-800/50 px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700">
                     <div className="flex items-center gap-3">
-                      <button type="button" onClick={() => decreaseQuantity(item)} className="p-1 bg-white dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300 shadow-sm border border-gray-200 dark:border-gray-600 hover:text-brand"><Minus size={14}/></button>
+                      <button onClick={() => decreaseQuantity(item)} className="p-1 bg-white dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300 shadow-sm border border-gray-200 dark:border-gray-600 hover:text-brand"><Minus size={14}/></button>
                       <span className="font-black text-gray-800 dark:text-white min-w-[15px] text-center text-sm">{item.quantity}</span>
-                      <button type="button" onClick={() => addItem(item, 1)} className="p-1 bg-white dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300 shadow-sm border border-gray-200 dark:border-gray-600 hover:text-brand"><Plus size={14}/></button>
+                      <button onClick={() => addItem(item, 1)} className="p-1 bg-white dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300 shadow-sm border border-gray-200 dark:border-gray-600 hover:text-brand"><Plus size={14}/></button>
                     </div>
-                    <button type="button" onClick={() => setItemToDelete(item.id)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>
+                    <button onClick={() => setItemToDelete(item.id)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>
                   </div>
                 </div>
               )})}
@@ -275,9 +274,10 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                 </div>
 
                 <button 
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCheckout(e); }} 
+                  type="button"
+                  onClick={handleCheckout} 
                   disabled={isSubmitting} 
-                  className="w-full h-14 text-lg bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
+                  className="w-full h-14 text-lg bg-brand hover:bg-brand-dark active:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
                   {isSubmitting ? 'Processando...' : 'Finalizar Pedido'}
