@@ -4,7 +4,9 @@ import { db } from '../services/firebase';
 
 export const useCatalog = () => {
   const [products, setProducts] = useState([]);
-  const [blockedDates, setBlockedDates] = useState([]); // NOVO
+  
+  // AGORA BLOCKED DATES É UM ARRAY DE OBJETOS: { id, startDate, endDate, reason }
+  const [blockedDates, setBlockedDates] = useState([]); 
   const [loading, setLoading] = useState(false);
 
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; 
@@ -16,9 +18,8 @@ export const useCatalog = () => {
       const snapshot = await getDocs(collection(db, `admins/${adminUid}/products`));
       setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
-      // Puxa as Folgas também!
       const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
-      if (calSnap.exists()) setBlockedDates(calSnap.data().blockedDates || []);
+      if (calSnap.exists()) setBlockedDates(calSnap.data().blockedPeriods || []);
     } catch (error) { console.error(error); } 
     finally { setLoading(false); }
   }, []);
@@ -54,16 +55,21 @@ export const useCatalog = () => {
     } catch (error) { return false; }
   };
 
-  // Salva Folgas
-  const toggleBlockedDate = async (dateStr) => {
+  // NOVA LÓGICA DE CALENDÁRIO: Adiciona um Período (Pode ser 1 dia ou um intervalo)
+  const addBlockedPeriod = async (period) => {
     if (!adminUid) return;
-    let newBlocked = [...blockedDates];
-    if (newBlocked.includes(dateStr)) newBlocked = newBlocked.filter(d => d !== dateStr);
-    else newBlocked.push(dateStr);
-
-    await setDoc(doc(db, `admins/${adminUid}/config`, 'calendar'), { blockedDates: newBlocked }, { merge: true });
+    const newPeriod = { id: Date.now().toString(), ...period };
+    const newBlocked = [...blockedDates, newPeriod];
+    await setDoc(doc(db, `admins/${adminUid}/config`, 'calendar'), { blockedPeriods: newBlocked }, { merge: true });
     await fetchProducts();
   };
 
-  return { products, blockedDates, loading, fetchProducts, addProduct, updateProduct, deleteProduct, batchUpdateStock, toggleBlockedDate };
+  const removeBlockedPeriod = async (periodId) => {
+    if (!adminUid) return;
+    const newBlocked = blockedDates.filter(p => p.id !== periodId);
+    await setDoc(doc(db, `admins/${adminUid}/config`, 'calendar'), { blockedPeriods: newBlocked }, { merge: true });
+    await fetchProducts();
+  };
+
+  return { products, blockedDates, loading, fetchProducts, addProduct, updateProduct, deleteProduct, batchUpdateStock, addBlockedPeriod, removeBlockedPeriod };
 };
