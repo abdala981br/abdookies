@@ -2,14 +2,13 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
-// Aqui você cola as chaves exatas que o Firebase te deu (mantenha as aspas " ")
 const firebaseConfig = {
-  apiKey: "AIzaSyDB22FNHwRa5tTqxVLmYROmw9_f7zfBjik",
-  authDomain: "abdo-7e422.firebaseapp.com",
-  projectId: "abdo-7e422",
-  storageBucket: "abdo-7e422.firebasestorage.app",
-  messagingSenderId: "1093515309644",
-  appId: "1:1093515309644:web:32d91dca844b439efbfae9"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
 const app = initializeApp(firebaseConfig);
