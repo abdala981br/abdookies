@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2 } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
+import { useOperations } from '../hooks/useOperations';
 import { ProductCard } from '../components/storefront/ProductCard';
 import { CartDrawer } from '../components/storefront/CartDrawer';
 import { Card } from '../components/ui/Card';
@@ -9,6 +10,7 @@ import { Input } from '../components/ui/Input';
 
 export const Storefront = () => {
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
+  const { pendingOrders, fetchPendingOrders } = useOperations();
   const { items } = useCartStore();
   
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -25,7 +27,8 @@ export const Storefront = () => {
 
   useEffect(() => { 
     fetchActiveProducts(); 
-  }, [fetchActiveProducts]);
+    fetchPendingOrders(); 
+  }, [fetchActiveProducts, fetchPendingOrders]);
 
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
@@ -64,11 +67,18 @@ export const Storefront = () => {
       alert("Oops! A nossa conexão com o forno caiu. Tente de novo!");
     }
   };
+
+  const getReservedCount = (productName) => {
+    let count = 0;
+    pendingOrders.forEach(order => { if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; }); });
+    return count;
+  };
   
   const todayStr = new Date().toISOString().split('T')[0];
   
   const readyToGo = products.filter(p => {
-    const availableStock = p.stock || 0;
+    const reserved = getReservedCount(p.name);
+    const availableStock = (p.stock || 0) - reserved;
     return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
   });
   
@@ -78,7 +88,7 @@ export const Storefront = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative">
       
       {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
-      <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-10 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
+      <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
         <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
           <CheckCircle2 size={18} /> {toastMessage}
         </div>
@@ -110,7 +120,8 @@ export const Storefront = () => {
                     <p className="text-sm text-green-800/70 dark:text-green-400 mb-6">Poucas unidades disponíveis para hoje! Corra antes que acabe.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                       {readyToGo.map(p => {
-                        return <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true, availableStock: p.stock || 0}} />
+                        const available = (p.stock || 0) - getReservedCount(p.name);
+                        return <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true, availableStock: available}} />
                       })}
                     </div>
                   </div>
@@ -121,7 +132,8 @@ export const Storefront = () => {
                   <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para as próximas fornadas.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     {toOrder.map(p => {
-                      return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: p.stock || 0}} />
+                      const available = (p.stock || 0) - getReservedCount(p.name);
+                      return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: available}} />
                     })}
                   </div>
                 </div>
@@ -182,15 +194,8 @@ export const Storefront = () => {
                     </label>
                   )}
 
-                  <button 
-                    type="button" 
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} 
-                    disabled={isSubmittingIdea} 
-                    className="mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" 
-                    style={{ WebkitTapHighlightColor: 'transparent' }}
-                  >
+                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-50 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
-                  </button>
                   </button>
                 </div>
               </Card>
