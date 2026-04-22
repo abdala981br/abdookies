@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake, Minus, Plus, AlertTriangle, FileText } from 'lucide-react';
+import { X, Trash2, ShoppingBag, Info, CalendarClock, HeartHandshake, Minus, Plus, FileText } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { Button } from '../ui/Button';
@@ -20,8 +20,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const [itemToDelete, setItemToDelete] = useState(null);
 
   const [blockedDates, setBlockedDates] = useState([]);
-  
-  // MATEMÁTICA DA TAXA DE ENTREGA (Soma +R$2 se for "entrega")
+
   const baseTotal = getCartTotal();
   const deliveryFee = formData.deliveryType === 'entrega' ? 2.00 : 0;
   const finalTotal = baseTotal + deliveryFee;
@@ -36,7 +35,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
         try {
           const calSnap = await getDoc(doc(db, `admins/${ADMIN_UID}/config`, 'calendar'));
           if (calSnap.exists()) setBlockedDates(calSnap.data().blockedPeriods || []);
-        } catch (error) { console.error(error); }
+        } catch (error) {}
       };
       fetchBlocked();
     }
@@ -47,6 +46,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     let requiredMinDate = todayStr; 
     let requiredMaxDateObj = new Date();
     requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
+    
     let outOfStockFound = false;
 
     items.forEach(item => {
@@ -67,7 +67,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
         }
         
         if (requiredMinDate < targetDateStr) requiredMinDate = targetDateStr;
-        
         requiredMaxDateObj = new Date();
         requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
       }
@@ -93,14 +92,10 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
 
     if (blockedReason) {
       const isSingleDay = blockedReason.startDate === blockedReason.endDate;
-      const dateText = isSingleDay 
-        ? `o dia ${blockedReason.startDate.split('-').reverse().join('/')}` 
-        : `do dia ${blockedReason.startDate.split('-').reverse().join('/')} ao dia ${blockedReason.endDate.split('-').reverse().join('/')}`;
-        
+      const dateText = isSingleDay ? `o dia ${blockedReason.startDate.split('-').reverse().join('/')}` : `do dia ${blockedReason.startDate.split('-').reverse().join('/')} ao dia ${blockedReason.endDate.split('-').reverse().join('/')}`;
       alert(`Atenção: Estamos indisponíveis ${dateText}. Motivo: ${blockedReason.reason}. Por favor, escolha outra data.`);
       setFormData(prev => ({ ...prev, date: '', needsBefore: false })); 
     } else {
-      // Se a pessoa mudar a data pra hoje, desmarca a urgência automaticamente
       const todayStr = new Date().toISOString().split('T')[0];
       setFormData(prev => ({ ...prev, date: selectedDate, needsBefore: selectedDate <= todayStr ? false : prev.needsBefore }));
     }
@@ -126,8 +121,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setIsSubmitting(true);
     try {
       const finalNotes = `${formData.needsBefore ? '[🚨 SOLICITOU PARA ANTES DO PRAZO] ' : ''}${formData.notes}`;
-      
-      // Enviamos o finalTotal para o banco de dados
       const orderData = { customerInfo: { ...formData, notes: finalNotes }, items, total: finalTotal };
       const orderId = await submitOnlineOrder(orderData);
 
@@ -146,14 +139,12 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
         text += `• ${i.quantity}x ${i.name} ${status} - R$ ${(i.price * i.quantity).toFixed(2)}\n`; 
       });
       
-      if (deliveryFee > 0) text += `\n🛵 *Taxa de Entrega:* R$ ${deliveryFee.toFixed(2)}`;
+      if (deliveryFee > 0) text += `\n🛵 *Taxa de Entrega:* R$ ${deliveryFee.toFixed(2)}\n`;
       text += `\n*TOTAL ESTIMADO: R$ ${finalTotal.toFixed(2)}*`;
 
-      // Passa o nome do cliente pra Tela de Sucesso
       setLastOrderDetails({ id: orderId.slice(0,5), name: formData.name.split(' ')[0], total: finalTotal });
       clearCart();
       setOrderSuccess(true);
-      
       window.open(`https://wa.me/55${storePhone}?text=${encodeURIComponent(text)}`, '_blank');
     } catch (error) { alert("Erro ao processar o pedido. Tente novamente."); } 
     finally { setIsSubmitting(false); }
@@ -163,7 +154,6 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
   const decreaseQuantity = (item) => { if (item.quantity > 1) addItem(item, -1); else setItemToDelete(item.id); };
   const confirmDelete = () => { removeItem(itemToDelete); setItemToDelete(null); };
 
-  // IDENTIFICA SE O PEDIDO É PRO FUTURO PARA MOSTRAR A CAIXINHA
   const todayStr = new Date().toISOString().split('T')[0];
   const isFutureOrder = formData.date && formData.date > todayStr;
 
@@ -173,27 +163,22 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4">
       <div className="bg-white dark:bg-gray-900 w-full max-w-md h-full md:rounded-2xl shadow-2xl flex flex-col relative overflow-hidden">
         
-        {/* TELA DE SUCESSO PERSONALIZADA COM O NOME */}
+        {/* TELA DE SUCESSO */}
         {orderSuccess ? (
           <div className="absolute inset-0 z-10 bg-white dark:bg-gray-900 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 duration-300">
-            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6">
-              <HeartHandshake size={40} />
-            </div>
+            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 text-green-600 rounded-full flex items-center justify-center mb-6"><HeartHandshake size={40} /></div>
             <h2 className="text-2xl font-black text-gray-800 dark:text-white mb-2">Pedido Recebido, {lastOrderDetails?.name}!</h2>
             <p className="text-gray-500 dark:text-gray-400 mb-8">Sua solicitação está conosco e logo será confirmada.</p>
-            
             <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl w-full mb-8 border border-gray-100 dark:border-gray-700">
               <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1">Resumo da Solicitação</p>
               <div className="flex justify-between text-sm text-gray-500 mb-1"><span>Pedido:</span><span className="font-bold">#{lastOrderDetails?.id}</span></div>
               <div className="flex justify-between text-sm text-gray-500"><span>Valor Estimado:</span><span className="font-bold text-brand-dark">R$ {lastOrderDetails?.total.toFixed(2)}</span></div>
             </div>
-
             <p className="text-xs text-gray-500 italic mb-8 px-2 font-medium">Aguarde o nosso contato pelo WhatsApp para a confirmação dos detalhes e do pagamento. Recebemos o seu pedido com segurança.</p>
             <Button onClick={handleCloseAndReset} className="w-full h-14 text-lg">Voltar para a Loja</Button>
           </div>
         ) : (
           
-          /* CARRINHO DE COMPRAS */
           <div className="flex flex-col h-full">
             <div className="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800 shrink-0">
               <h2 className="text-lg font-bold flex items-center gap-2 text-gray-800 dark:text-white"><ShoppingBag /> Sua Sacola</h2>
@@ -243,58 +228,47 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
               )})}
             </div>
 
-            {/* FORMULÁRIO DE CHECKOUT */}
+            {/* FORMULÁRIO COMPACTO E LIMPO */}
             {items.length > 0 && (
               <div className="p-4 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
-                <div className="grid grid-cols-2 gap-x-3 gap-y-2 mb-3">
-                  <div className="flex flex-col gap-0.5">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Nome Completo</label>
-                    <input type="text" value={formData.name} onChange={e => setFormData(prev => ({...prev, name: e.target.value}))} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">WhatsApp (DDD)</label>
-                    <input type="tel" inputMode="numeric" value={formData.phone} onChange={handlePhoneChange} placeholder="Ex: 11999999999" className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
-                  </div>
-                  <div className="flex flex-col gap-0.5 col-span-2">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase ml-1">Quem indicou? (Opcional)</label>
-                    <input type="text" value={formData.referredBy} onChange={e => setFormData(prev => ({...prev, referredBy: e.target.value}))} className="p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand" />
+                
+                {/* Linha 1: Nome e Telefone juntos */}
+                <div className="flex gap-2 mb-2">
+                  <input type="text" placeholder="Seu Nome" value={formData.name} onChange={e => setFormData(prev => ({...prev, name: e.target.value}))} className="w-1/2 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-brand" />
+                  <input type="tel" inputMode="numeric" placeholder="WhatsApp (DDD)" value={formData.phone} onChange={handlePhoneChange} className="w-1/2 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-brand" />
+                </div>
+                
+                {/* Linha 2: Quem Indicou */}
+                <input type="text" placeholder="Quem te indicou? (Opcional)" value={formData.referredBy} onChange={e => setFormData(prev => ({...prev, referredBy: e.target.value}))} className="w-full p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-brand mb-2" />
+
+                {/* Linha 3: Data e Tipo de Entrega */}
+                <div className="flex gap-2 items-center justify-between mb-2">
+                  <input type="date" min={minDate} max={maxDate} value={formData.date} onChange={handleDateChange} className="w-2/5 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-brand font-bold" />
+                  <div className="w-3/5 flex flex-col gap-1 pl-2">
+                    <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData(prev => ({...prev, deliveryType: 'retirada'}))} /> Retirar na Unesp</label>
+                    <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'entrega'} onChange={() => setFormData(prev => ({...prev, deliveryType: 'entrega'}))} /> Receber</label>
                   </div>
                 </div>
 
-                <div className="flex gap-2 items-center justify-between mb-2 bg-gray-50 dark:bg-gray-800 p-2 rounded-xl border border-gray-200 dark:border-gray-700">
-                  <div className="flex flex-col w-1/2 pr-2 border-r border-gray-200 dark:border-gray-700">
-                    <label className="text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-wider">Data do Pedido</label>
-                    <input type="date" min={minDate} max={maxDate} value={formData.date} onChange={handleDateChange} className="bg-transparent text-sm font-bold text-gray-900 dark:text-white outline-none" />
-                  </div>
-                  <div className="flex flex-col gap-1 w-1/2 pl-2">
-                    <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'retirada'} onChange={() => setFormData(prev => ({...prev, deliveryType: 'retirada'}))} /> Retirar na Unesp</label>
-                    <label className="flex items-center gap-1.5 cursor-pointer text-sm font-bold text-gray-700 dark:text-gray-300"><input type="radio" name="delivery" className="text-brand w-3 h-3" checked={formData.deliveryType === 'entrega'} onChange={() => setFormData(prev => ({...prev, deliveryType: 'entrega'}))} /> Receber (Tx. R$2)</label>
-                  </div>
-                </div>
-
-                {/* OBSERVAÇÕES E URGÊNCIA (Só aparece se a data for pro futuro) */}
-                <div className="mb-4">
+                {/* Caixa de Urgência (SÓ APARECE SE FOR ENCOMENDA PRO FUTURO) */}
+                <div className="mb-3">
                   {isFutureOrder && (
                     <label className="flex items-center gap-2 cursor-pointer mb-2 text-xs font-bold text-gray-600 dark:text-gray-400">
                       <input type="checkbox" checked={formData.needsBefore} onChange={e => setFormData(prev => ({...prev, needsBefore: e.target.checked}))} className="w-3.5 h-3.5 rounded text-brand focus:ring-brand" />
-                      Queria o pedido ANTES dessa data (Sujeito a análise)
+                      Queria o pedido ANTES dessa data
                     </label>
                   )}
-                  <div className="flex flex-col gap-0.5 relative">
+                  <div className="relative">
                     <FileText size={14} className="absolute top-2.5 left-2 text-gray-400" />
-                    <textarea rows={2} value={formData.notes} onChange={e => setFormData(prev => ({...prev, notes: e.target.value}))} className="pl-7 p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-transparent text-gray-900 dark:text-white outline-none focus:border-brand resize-none" placeholder="Adicionar observações..." />
+                    <textarea rows={1} value={formData.notes} onChange={e => setFormData(prev => ({...prev, notes: e.target.value}))} className="w-full pl-7 p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-brand resize-none" placeholder="Observações..." />
                   </div>
                 </div>
 
                 {/* SOMA FINAL COM TAXA */}
-                <div className="flex flex-col mb-3 border-t border-gray-200 dark:border-gray-800 pt-3 gap-1">
-                  <div className="flex justify-between items-center text-sm text-gray-500">
-                    <span>Subtotal</span>
-                    <span>R$ {baseTotal.toFixed(2)}</span>
-                  </div>
+                <div className="flex flex-col mb-3 border-t border-gray-200 dark:border-gray-800 pt-2 gap-1">
                   {deliveryFee > 0 && (
-                    <div className="flex justify-between items-center text-sm text-gray-500">
-                      <span>Taxa de Entrega</span>
+                    <div className="flex justify-between items-center text-xs text-gray-500">
+                      <span>Taxa de Entrega (Alemã/Bela Vista)</span>
                       <span className="text-orange-500 font-bold">+ R$ {deliveryFee.toFixed(2)}</span>
                     </div>
                   )}
@@ -308,7 +282,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   type="button"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCheckout(e); }} 
                   disabled={isSubmitting} 
-                  className="w-full h-14 text-lg bg-brand hover:bg-brand-dark active:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
+                  className="w-full h-12 text-base bg-brand hover:bg-brand-dark active:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
                   {isSubmitting ? 'Processando...' : `Finalizar (R$ ${finalTotal.toFixed(2)})`}
