@@ -182,8 +182,15 @@ export const Storefront = () => {
                     </label>
                   )}
 
-                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-10 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
+                  <button 
+                    type="button" 
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} 
+                    disabled={isSubmittingIdea} 
+                    className="mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" 
+                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                  >
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
+                  </button>
                   </button>
                 </div>
               </Card>
