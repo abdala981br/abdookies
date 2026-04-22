@@ -78,7 +78,7 @@ export const Storefront = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative">
       
       {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
-      <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
+      <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-10 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
         <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
           <CheckCircle2 size={18} /> {toastMessage}
         </div>
@@ -182,7 +182,7 @@ export const Storefront = () => {
                     </label>
                   )}
 
-                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-50 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
+                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-10 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
                 </div>
@@ -216,8 +216,8 @@ export const Storefront = () => {
             <div className="flex flex-col gap-3">
               <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Operação</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
-                <span>📍 Retiradas na UNESP</span>
-                <span>🛵 Entregas (Bela Vista e Vila Alemã)</span>
+                <span>Retiradas na UNESP</span>
+                <span>Entregas (Bela Vista e Vila Alemã)</span>
               </p>
             </div>
           </div>
