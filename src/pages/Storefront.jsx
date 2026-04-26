@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2 } from 'lucide-react';
+import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
@@ -33,21 +33,13 @@ export const Storefront = () => {
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
   useEffect(() => {
-    if (initialLoad) {
-      setInitialLoad(false);
-      return;
-    }
+    if (initialLoad) { setInitialLoad(false); return; }
     if (totalItems > 0) {
       setWiggle(true);
       setToastMessage('Item adicionado à sacola!');
-      
       const wiggleTimer = setTimeout(() => setWiggle(false), 500); 
       const toastTimer = setTimeout(() => setToastMessage(''), 2500);
-      
-      return () => {
-        clearTimeout(wiggleTimer);
-        clearTimeout(toastTimer);
-      };
+      return () => { clearTimeout(wiggleTimer); clearTimeout(toastTimer); };
     }
   }, [totalItems]);
 
@@ -76,18 +68,26 @@ export const Storefront = () => {
   
   const todayStr = new Date().toISOString().split('T')[0];
   
+  // VITRINE 1: PRONTA ENTREGA (Tem que ter estoque livre E estar Visível)
   const readyToGo = products.filter(p => {
     const reserved = getReservedCount(p.name);
     const availableStock = (p.stock || 0) - reserved;
-    return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
+    return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr) && p.visible;
   });
   
-  const toOrder = products;
+  // VITRINE 2: SOB ENCOMENDA (Estoque zerado OU data no futuro E estar Visível)
+  const toOrder = products.filter(p => {
+    const reserved = getReservedCount(p.name);
+    const availableStock = (p.stock || 0) - reserved;
+    return (availableStock <= 0 || (p.nextBatchDate && p.nextBatchDate > todayStr)) && p.visible;
+  });
+
+  // VITRINE 3: ESGOTADOS / PAUSADOS (A chave visible tá desmarcada no Admin)
+  const soldOut = products.filter(p => !p.visible);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative">
       
-      {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
       <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
         <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
           <CheckCircle2 size={18} /> {toastMessage}
@@ -127,21 +127,36 @@ export const Storefront = () => {
                   </div>
                 )}
                 
-                <div>
-                  <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2"><CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio)</h2>
-                  <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para as próximas fornadas.</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {toOrder.map(p => {
-                      const available = (p.stock || 0) - getReservedCount(p.name);
-                      return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: available}} />
-                    })}
+                {toOrder.length > 0 && (
+                  <div>
+                    <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2"><CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio)</h2>
+                    <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para as próximas fornadas.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {toOrder.map(p => {
+                        const available = (p.stock || 0) - getReservedCount(p.name);
+                        return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: available}} />
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* SESSÃO 3: OS ESGOTADOS TEMPORARIAMENTE */}
+                {soldOut.length > 0 && (
+                  <div className="pt-8 border-t border-gray-200 dark:border-gray-800 opacity-60">
+                    <h2 className="text-xl font-bold mb-2 text-gray-500 dark:text-gray-400 flex items-center gap-2"><AlertCircle size={20} /> Fora do Cardápio</h2>
+                    <p className="text-sm text-gray-400 mb-6">Este sabore esta descansando e volta em breve.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {/* Mandamos uma tag "isSoldOut" para o card se auto-bloquear */}
+                      {soldOut.map(p => <ProductCard key={`soldout-${p.id}`} product={{...p, isSoldOut: true}} />)}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
         )}
 
+        {/* ... [O MURAL CONTINUA AQUI] ... */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
