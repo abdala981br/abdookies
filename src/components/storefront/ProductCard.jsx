@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { Plus, Image as ImageIcon } from 'lucide-react';
+import { Plus, Image as ImageIcon, AlertCircle } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { useCartStore } from '../../hooks/useCartStore';
 
 const CUTE_PHRASES = [
-  "Em breve uma foto de dar água na boca...",
+    "Em breve uma foto de dar água na boca...",
   "Imagina um cookie perfeito. É esse aqui!",
   "Ainda sem foto, mas juro que sou delicioso.",
   "Preparando a minha melhor pose pra foto...",
@@ -46,10 +46,18 @@ export const ProductCard = ({ product }) => {
   }, [product.id]);
 
   return (
-    // Borda consertada: rounded-2xl (1rem)
-    <div className="flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm hover:shadow-md transition-all">
+    <div className={`flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm transition-all ${product.isSoldOut ? 'opacity-80' : 'hover:shadow-md'}`}>
       
-      <div className="h-44 w-full flex items-center justify-center p-4">
+      <div className="h-44 w-full flex items-center justify-center p-4 relative">
+        {/* SELO DE ESGOTADO EM CIMA DA IMAGEM */}
+        {product.isSoldOut && (
+          <div className="absolute inset-0 z-10 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center rounded-t-2xl">
+            <div className="bg-white text-gray-900 font-black px-4 py-2 rounded-lg transform -rotate-12 flex items-center gap-2">
+              <AlertCircle size={18}/> Indisponível
+            </div>
+          </div>
+        )}
+
         {product.imageUrl ? (
           <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover rounded-xl" />
         ) : (
@@ -75,13 +83,21 @@ export const ProductCard = ({ product }) => {
           <span className="text-2xl font-black text-brand-dark dark:text-brand-light">
             R$ {Number(product.price).toFixed(2).replace('.', ',')}
           </span>
-          <Button 
-            onClick={() => addItem(product)} 
-            className="!p-3 rounded-full bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white shadow-lg transition-transform hover:scale-105"
-            aria-label="Adicionar ao carrinho"
-          >
-            <Plus size={24} />
-          </Button>
+          
+          {/* BOTÃO TRAVADO SE ESTIVER ESGOTADO */}
+          {product.isSoldOut ? (
+            <button disabled className="!p-3 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed">
+              <Plus size={24} />
+            </button>
+          ) : (
+            <Button 
+              onClick={() => addItem(product)} 
+              className="!p-3 rounded-full bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white shadow-lg transition-transform hover:scale-105"
+              aria-label="Adicionar ao carrinho"
+            >
+              <Plus size={24} />
+            </Button>
+          )}
         </div>
       </div>
     </div>
