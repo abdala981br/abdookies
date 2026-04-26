@@ -41,34 +41,44 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     }
   }, [isOpen]);
   
+  // 4. EFEITO DE MATEMÁTICA DE DATAS E ESTOQUE
   useEffect(() => {
     const todayStr = new Date().toISOString().split('T')[0];
+    
+    // Por padrão, a loja assume que é Pronta Entrega (pode pedir pra hoje)
     let requiredMinDate = todayStr; 
     let requiredMaxDateObj = new Date();
-    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 5); 
+    
+    // A DATA MÁXIMA SEMPRE VAI SER DE 3 SEMANAS, PRA ELE ENCOMENDAR PRA QUANDO QUISER!
+    requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21); 
     
     let outOfStockFound = false;
 
+    // Vasculha o carrinho
     items.forEach(item => {
       const requestedQty = item.quantity;
       const availableQty = item.availableStock || 0; 
       const isExceedingStock = requestedQty > availableQty;
 
+      // Se o cliente pediu ALGO que excedeu a Pronta Entrega
       if (!item.isReadyToGo || isExceedingStock) {
         outOfStockFound = true;
         let targetDateStr = '';
         
         if (item.nextBatchDate && item.nextBatchDate > todayStr) {
+          // Se tem fornada agendada pro futuro, a data MÍNIMA vira a fornada
           targetDateStr = item.nextBatchDate;
         } else {
+          // Se não tem fornada, o prazo de produção pula para 7 DIAS MÍNIMOS
           const minAheadObj = new Date();
           minAheadObj.setDate(minAheadObj.getDate() + MIN_DAYS_AHEAD_ORDER); 
           targetDateStr = minAheadObj.toISOString().split('T')[0];
         }
         
-        if (requiredMinDate < targetDateStr) requiredMinDate = targetDateStr;
-        requiredMaxDateObj = new Date();
-        requiredMaxDateObj.setDate(requiredMaxDateObj.getDate() + 21);
+        // Mantém sempre a data mínima mais distante exigida
+        if (requiredMinDate < targetDateStr) {
+          requiredMinDate = targetDateStr;
+        }
       }
     });
 
@@ -76,8 +86,9 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
     setMinDate(requiredMinDate);
     setMaxDate(requiredMaxDateObj.toISOString().split('T')[0]);
     
+    // Se a data que o cliente já preencheu ficou "no passado" devido à regra, limpa o campo
     if (formData.date && (formData.date < requiredMinDate || formData.date > requiredMaxDateObj.toISOString().split('T')[0])) {
-      setFormData(prev => ({ ...prev, date: '', needsBefore: false }));
+      setFormData(prev => ({ ...prev, date: '' }));
     }
   }, [items, formData.date]);
 
