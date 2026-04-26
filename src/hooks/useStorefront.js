@@ -1,44 +1,34 @@
 import { useState, useCallback } from 'react';
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, addDoc, updateDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore'; // TIROU O QUERY E WHERE DAQUI
 import { db } from '../services/firebase';
 
 export const useStorefront = () => {
   const [products, setProducts] = useState([]);
-  const [blockedDates, setBlockedDates] = useState([]); // A variável que guarda as folgas
   const [loading, setLoading] = useState(false);
-  
-  // COLOQUE SEU UID AQUI!
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchActiveProducts = useCallback(async () => {
     if (!adminUid) return;
     setLoading(true);
     try {
-      // 1. Puxa os Cookies
-      const q = query(collection(db, `admins/${adminUid}/products`), where("visible", "==", true));
-      const snapshot = await getDocs(q);
+      // AGORA ELE PUXA TODOS OS PRODUTOS DO BANCO!
+      const snapshot = await getDocs(collection(db, `admins/${adminUid}/products`));
       setProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       
-      // 2. Puxa as Folgas/Feriados
-      const calRef = doc(db, `admins/${adminUid}/config`, 'calendar');
-      const calSnap = await getDoc(calRef);
-      
-      if (calSnap.exists()) {
-        const datasBloqueadas = calSnap.data().blockedDates || [];
-        setBlockedDates(datasBloqueadas);
-        // LOG PARA INVESTIGAÇÃO NO F12
-        console.log("Feriados encontrados no Banco de Dados:", datasBloqueadas);
-      } else {
-        setBlockedDates([]);
-        console.log("Nenhum calendário de feriado encontrado no Banco de Dados.");
-      }
-
     } catch (error) {
-      console.error("Erro ao carregar loja pública:", error);
+      console.error("Erro ao carregar catálogo:", error);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const fetchBlockedDates = async () => {
+    if (!adminUid) return [];
+    try {
+      const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
+      return calSnap.exists() ? (calSnap.data().blockedPeriods || []) : []; // Puxa os periodos
+    } catch (error) { return []; }
+  };
 
   const submitOnlineOrder = async (orderData) => {
     try {
@@ -61,10 +51,7 @@ export const useStorefront = () => {
       
       await Promise.all(stockPromises); 
       return orderRef.id;
-    } catch (error) { 
-      console.error("Erro ao fechar pedido:", error);
-      throw error; 
-    }
+    } catch (error) { throw error; }
   };
 
   const submitIdea = async (ideaData) => {
@@ -76,5 +63,5 @@ export const useStorefront = () => {
     } catch (error) { return false; }
   };
 
-  return { products, blockedDates, loading, fetchActiveProducts, submitOnlineOrder, submitIdea };
+  return { products, loading, fetchActiveProducts, fetchBlockedDates, submitOnlineOrder, submitIdea };
 };
