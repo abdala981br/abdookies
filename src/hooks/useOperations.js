@@ -7,7 +7,6 @@ export const useOperations = () => {
   const [salesHistory, setSalesHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // SEU UID AQUI:
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchPendingOrders = useCallback(async () => {
@@ -16,22 +15,17 @@ export const useOperations = () => {
     try {
       const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", adminUid));
       const qManual = query(collection(db, `admins/${adminUid}/reservations`), where("status", "==", "pending"));
-      
       const snapOnline = await getDocs(qOnline);
       const snapManual = await getDocs(qManual);
-      
       let allOrders = [
         ...snapOnline.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'online' })),
         ...snapManual.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'manual' }))
       ];
-      
-      // ORDENAÇÃO INTELIGENTE: O que é para hoje aparece no topo!
       allOrders = allOrders.sort((a, b) => {
         const dateA = a.customerInfo?.date || a.date || '9999-12-31';
         const dateB = b.customerInfo?.date || b.date || '9999-12-31';
         return dateA.localeCompare(dateB);
       });
-
       setPendingOrders(allOrders);
     } catch (error) { console.error(error); } 
     finally { setLoading(false); }
@@ -45,7 +39,6 @@ export const useOperations = () => {
     } catch (error) {}
   }, []);
 
-  // FUNÇÃO AUXILIAR: Dá baixa no estoque
   const deductStock = async (items) => {
     if (!items) return;
     const promises = items.map(async (item) => {
@@ -64,13 +57,9 @@ export const useOperations = () => {
     if (!adminUid) return false;
     try {
       await addDoc(collection(db, `admins/${adminUid}/sales`), { ...saleData, createdAt: serverTimestamp() });
-      
-      // Se for uma venda direta do PDV, dá baixa no estoque na hora!
-      // (Se for uma entrega de pedido online, não dá baixa de novo, porque a loja pública já deu no momento da reserva!)
       if (saleData.type === 'pos' || saleData.type === 'quick_sale') {
         await deductStock(saleData.items);
       }
-      
       return true;
     } catch (error) { return false; }
   };
@@ -96,8 +85,24 @@ export const useOperations = () => {
     if (!adminUid) return;
     try {
       await addDoc(collection(db, `admins/${adminUid}/reservations`), { ...orderData, status: 'pending', createdAt: serverTimestamp() });
-      // Se você fez uma encomenda manual, também derruba o estoque!
       await deductStock(orderData.items);
+      await fetchPendingOrders();
+    } catch (error) {}
+  };
+
+  // NOVA FUNÇÃO: EDITAR DADOS DO CLIENTE NO PEDIDO ANTES DE ENTREGAR
+  const updateOrder = async (editedOrder) => {
+    if (!adminUid) return;
+    try {
+      const updatedData = {};
+      if (editedOrder.source === 'online') {
+        updatedData.customerInfo = { ...editedOrder.customerInfo, name: editedOrder.editName, referredBy: editedOrder.editRefBy };
+        await updateDoc(doc(db, "online_orders", editedOrder.id), updatedData);
+      } else {
+        updatedData.customerName = editedOrder.editName;
+        updatedData.referredBy = editedOrder.editRefBy;
+        await updateDoc(doc(db, `admins/${adminUid}/reservations`, editedOrder.id), updatedData);
+      }
       await fetchPendingOrders();
     } catch (error) {}
   };
@@ -113,5 +118,5 @@ export const useOperations = () => {
     }
   };
 
-  return { pendingOrders, salesHistory, loading, fetchPendingOrders, fetchSalesHistory, registerSale, completeOrder, addManualOrder, deleteOrder };
+  return { pendingOrders, salesHistory, loading, fetchPendingOrders, fetchSalesHistory, registerSale, completeOrder, addManualOrder, updateOrder, deleteOrder };
 };
