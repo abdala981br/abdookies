@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Edit } from 'lucide-react';
+import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Edit, AlertTriangle, Phone, UserPlus } from 'lucide-react';
 import { useOperations } from '../../hooks/useOperations';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useCustomers } from '../../hooks/useCustomers';
@@ -11,7 +11,7 @@ import { Modal } from '../../components/ui/Modal';
 export const Operations = () => {
   const { pendingOrders, fetchPendingOrders, registerSale, completeOrder, addManualOrder, deleteOrder, updateOrder } = useOperations();
   const { products, fetchProducts } = useCatalog();
-  const { customers, trackCustomerPurchase } = useCustomers();
+  const { customers, trackCustomerPurchase, fetchCustomers } = useCustomers();
   
   const [activeTab, setActiveTab] = useState('pdv');
   const [pdvCart, setPdvCart] = useState([]);
@@ -19,22 +19,17 @@ export const Operations = () => {
   const [customerName, setCustomerName] = useState('');
   const [referredBy, setReferredBy] = useState('');
   const [pdvNotes, setPdvNotes] = useState('');
-  
   const [discountType, setDiscountType] = useState('none');
   const [discountValue, setDiscountValue] = useState('');
 
-  const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
-  const [newItem, setNewItem] = useState({ productId: '', quantity: 1 });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [manualOrder, setManualOrder] = useState({ customerName: '', date: '', productId: '', quantity: 1, referredBy: '' });
-  
   const [filterDate, setFilterDate] = useState('');
 
-  // ESTADOS DA EDIÇÃO DE PEDIDOS
   const [isEditOrderModalOpen, setIsEditOrderModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
   
-  useEffect(() => { fetchPendingOrders(); fetchProducts(); }, [fetchPendingOrders, fetchProducts]);
+  useEffect(() => { fetchPendingOrders(); fetchProducts(); fetchCustomers(); }, [fetchPendingOrders, fetchProducts, fetchCustomers]);
 
   const addToPdv = (product) => {
     const existing = pdvCart.find(i => i.id === product.id);
@@ -92,7 +87,6 @@ export const Operations = () => {
     setManualOrder({ customerName: '', date: '', productId: '', quantity: 1, referredBy: '' });
   };
 
-  // FUNÇÃO DE EDIÇÃO DE PEDIDOS
   const handleEditOrderSubmit = async (e) => {
     e.preventDefault();
     await updateOrder(editingOrder);
@@ -107,8 +101,7 @@ export const Operations = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* A DATALIST INVISÍVEL DOS CLIENTES PARA O AUTOCOMPLETE */}
-      <datalist id="customerNames">
+      <datalist id="customerNamesList">
         {customers.map(c => <option key={c.id} value={c.name} />)}
       </datalist>
 
@@ -136,8 +129,8 @@ export const Operations = () => {
 
             <Card className="flex flex-col gap-4">
               <h2 className="text-lg font-bold border-b border-gray-100 dark:border-gray-700 pb-2 text-gray-800 dark:text-white">Fechamento e Cliente</h2>
-              <Input required label="Nome do Cliente" placeholder="Ex: Maria" list="customerNames" value={customerName} onChange={e => setCustomerName(e.target.value)} className="border-brand/50" />
-              <Input label="Quem Indicou? (Opcional)" placeholder="Ex: Carlos" list="customerNames" value={referredBy} onChange={e => setReferredBy(e.target.value)} />
+              <Input required label="Nome do Cliente (OBRIGATÓRIO)" placeholder="Ex: Maria" list="customerNamesList" value={customerName} onChange={e => setCustomerName(e.target.value)} className="border-brand/50" />
+              <Input label="Quem Indicou? (Opcional)" placeholder="Ex: Carlos" list="customerNamesList" value={referredBy} onChange={e => setReferredBy(e.target.value)} />
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1"><FileText size={16}/> Observações</label>
                 <textarea rows={2} className="p-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 outline-none focus:ring-2 focus:ring-brand" placeholder="Ex: Pagou no PIX, não quer laço na caixa..." value={pdvNotes} onChange={e => setPdvNotes(e.target.value)} />
@@ -203,14 +196,15 @@ export const Operations = () => {
             
             {filteredOrders.length === 0 ? <p className="text-center py-10 text-gray-500">Nenhum pedido na data selecionada!</p> : filteredOrders.map(order => {
               
-              const needsBefore = order.customerInfo?.needsBefore || order.customerInfo?.notes?.includes('[🚨 CLIENTE PRECISA ANTES DO PRAZO]');
+              const needsBefore = order.customerInfo?.needsBefore || order.customerInfo?.notes?.includes('[🚨 PRECISA ANTES DO PRAZO]');
               const name = order.customerInfo?.name || order.customerName;
               const refBy = order.customerInfo?.referredBy || order.referredBy || '';
+              const phone = order.customerInfo?.phone || '';
+              const notes = order.customerInfo?.notes || order.notes || '';
 
               return (
-              <Card key={order.id} className={`flex flex-col md:flex-row justify-between items-center gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative`}>
+              <Card key={order.id} className={`flex flex-col md:flex-row justify-between gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative`}>
                 
-                {/* BOTÕES DE EDITAR E EXCLUIR */}
                 <div className="absolute top-2 right-2 flex items-center gap-2">
                   <button onClick={() => {
                     const editedOrder = { ...order, editName: name, editRefBy: refBy };
@@ -220,23 +214,35 @@ export const Operations = () => {
                   <button onClick={() => deleteOrder(order)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>
                 </div>
 
-                <div className="mt-2 md:mt-0 w-full md:w-auto">
-                  <h3 className="font-bold text-lg text-gray-800 dark:text-white flex items-center gap-2">
-                    {name}
+                <div className="flex-1 mt-2 md:mt-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-bold text-xl text-gray-800 dark:text-white">{name}</h3>
                     {needsBefore && <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 animate-pulse"><AlertTriangle size={10}/> URGENTE</span>}
-                  </h3>
-                  <p className="text-sm text-gray-500 flex items-center gap-1"><Clock size={14} /> Para o dia: {order.customerInfo?.date || order.date}</p>
-                  
-                  {refBy && <p className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 w-max px-2 py-0.5 rounded mt-1">Indicação: {refBy}</p>}
-
-                  <div className="mt-2 pl-3 border-l-2 border-gray-200 dark:border-gray-700">
-                    {order.items?.map((item, i) => <p key={i} className="text-sm text-gray-600 dark:text-gray-300">• {item.quantity}x {item.name}</p>)}
                   </div>
+                  
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-sm text-gray-600 dark:text-gray-400">
+                    <p className="flex items-center gap-1 font-bold text-gray-800 dark:text-gray-300"><Clock size={14} /> Para: {order.customerInfo?.date || order.date}</p>
+                    {phone && <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-green-600 dark:text-green-500 hover:underline"><Phone size={14}/> {phone}</a>}
+                    {refBy && <p className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 w-max px-2 py-0.5 rounded mt-1">Indicação: {refBy}</p>}
+                    <p className="text-xs font-bold uppercase tracking-wider">{order.source === 'online' ? '🌐 Site' : '📝 Manual'}</p>
+                  </div>
+                  
+                  <div className="mt-2 pl-3 border-l-2 border-gray-200 dark:border-gray-700">
+                    {order.items?.map((item, i) => <p key={i} className="text-sm font-bold text-gray-800 dark:text-gray-200">• {item.quantity}x {item.name}</p>)}
+                  </div>
+
+                  {notes && (
+                    <div className="mt-3 bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded text-sm text-yellow-800 dark:text-yellow-400 italic flex gap-2">
+                      <FileText size={16} className="shrink-0 mt-0.5" /> "{notes.replace('[🚨 PRECISA ANTES DO PRAZO] ', '')}"
+                    </div>
+                  )}
                 </div>
-                <div className="flex flex-col items-end gap-2 w-full md:w-auto">
-                  <p className="text-lg font-black text-brand-dark">R$ {order.total.toFixed(2)}</p>
-                  <Button onClick={() => handleCompleteOrder(order)} className="bg-green-500 hover:bg-green-600 shrink-0 w-full md:w-auto text-xs py-2">
-                    <CheckCircle size={16} className="mr-1"/> Entregue
+
+                <div className="flex flex-col items-end gap-2 w-full md:w-auto border-t md:border-t-0 md:border-l border-gray-100 dark:border-gray-800 pt-4 md:pt-0 md:pl-4">
+                  <p className="text-sm text-gray-500">Total a Pagar</p>
+                  <p className="text-2xl font-black text-brand-dark mb-2">R$ {order.total.toFixed(2)}</p>
+                  <Button onClick={() => handleCompleteOrder(order)} className="bg-green-500 hover:bg-green-600 shrink-0 w-full text-sm py-2 h-12 shadow-md">
+                    <CheckCircle size={18} className="mr-2"/> Entregue
                   </Button>
                 </div>
               </Card>
@@ -260,21 +266,19 @@ export const Operations = () => {
         </div>
       )}
 
-      {/* MODAL DE EDIÇÃO DE PEDIDOS (Para consertar o Quem Indicou) */}
       <Modal isOpen={isEditOrderModalOpen} onClose={() => setIsEditOrderModalOpen(false)} title="Corrigir Dados do Cliente">
         <form onSubmit={handleEditOrderSubmit} className="flex flex-col gap-4">
-          <Input required label="Nome do Cliente (Correto)" list="customerNames" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
-          <Input label="Quem Indicou? (Completar automático)" list="customerNames" value={editingOrder?.editRefBy || ''} onChange={e => setEditingOrder({...editingOrder, editRefBy: e.target.value})} />
+          <Input required label="Nome do Cliente (Correto)" list="customerNamesList" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
+          <Input label="Quem Indicou? (Completar automático)" list="customerNamesList" value={editingOrder?.editRefBy || ''} onChange={e => setEditingOrder({...editingOrder, editRefBy: e.target.value})} />
           <p className="text-xs text-gray-500 italic">Dica: Ao digitar as primeiras letras, clique no nome que aparecer na lista para vincular corretamente o brinde!</p>
           <Button type="submit" className="mt-4">Salvar Correção</Button>
         </form>
       </Modal>
 
-      {/* MODAL ENCOMENDA MANUAL */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nova Encomenda Manual">
         <form onSubmit={handleAddManualOrder} className="flex flex-col gap-4">
-          <Input required label="Nome do Cliente" list="customerNames" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
-          <Input label="Quem Indicou? (Opcional)" list="customerNames" value={manualOrder.referredBy} onChange={e => setManualOrder({...manualOrder, referredBy: e.target.value})} />
+          <Input required label="Nome do Cliente" list="customerNamesList" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
+          <Input label="Quem Indicou? (Opcional)" list="customerNamesList" value={manualOrder.referredBy} onChange={e => setManualOrder({...manualOrder, referredBy: e.target.value})} />
           <Input required type="date" label="Data de Entrega" value={manualOrder.date} onChange={e => setManualOrder({...manualOrder, date: e.target.value})} />
           <div className="flex flex-col gap-1">
             <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Produto</label>
