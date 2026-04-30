@@ -236,7 +236,7 @@ export const Storefront = () => {
               <a href={`https://instagram.com/${INSTAGRAM_HANDLE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 transition-colors w-max">
                 <Instagram size={18} /> @{INSTAGRAM_HANDLE}
               </a>
-              <a href="mailto:contato@abdookies.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
+              <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
                 <Mail size={18} /> contato@abdookies.com
               </a>
             </div>
