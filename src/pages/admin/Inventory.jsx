@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, ShoppingCart, X } from 'lucide-react';
+import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, CalendarOff, AlertTriangle, ShoppingCart, Check, X } from 'lucide-react';
 import { useInventory } from '../../hooks/useInventory';
 import { useCatalog } from '../../hooks/useCatalog';
 import { Button } from '../../components/ui/Button';
@@ -8,7 +8,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
 export const Inventory = () => {
-  const { ingredients, baseRecipes, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch } = useInventory();
+  const { ingredients, baseRecipes, blockedDates, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch, toggleBlockedDate } = useInventory();
   const { products, fetchProducts, batchUpdateStock } = useCatalog();
   
   const [activeTab, setActiveTab] = useState('ingredients');
@@ -101,11 +101,14 @@ export const Inventory = () => {
         <Button onClick={() => setIsCalcOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white"><Calculator size={20} className="mr-2 hidden sm:block"/> Preparar Vitrine</Button>
       </div>
 
+      {/* TABS COM O BOTÃO DE ADICIONAR RESTAURADO */}
       <div className="flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
         <div className="flex gap-2 overflow-x-auto pb-1">
           <button onClick={() => setActiveTab('ingredients')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'ingredients' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Apple size={18} /> Insumos</button>
           <button onClick={() => setActiveTab('recipes')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'recipes' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Beaker size={18} /> Massas (Base)</button>
         </div>
+        {/* O BOTÃO VOLTOU AQUI: */}
+        <Button onClick={() => openModal()} className="h-9 text-sm shrink-0 mb-1"><Plus size={16} className="mr-1"/> {activeTab === 'ingredients' ? 'Novo Insumo' : 'Nova Receita'}</Button>
       </div>
 
       <div className="mt-2">
@@ -136,6 +139,7 @@ export const Inventory = () => {
         )}
       </div>
 
+      {/* A CALCULADORA FICA IGUAL */}
       {isCalcOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4 transition-all">
           <div className="bg-white dark:bg-gray-900 w-full max-w-2xl h-full md:rounded-2xl shadow-2xl flex flex-col animate-in slide-in-from-right">
@@ -222,6 +226,7 @@ export const Inventory = () => {
         </div>
       )}
 
+      {/* MODAL INSUMO E RECEITA */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={activeTab === 'ingredients' ? 'Ingrediente' : 'Receita Base'}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {activeTab === 'ingredients' ? (
@@ -249,6 +254,7 @@ export const Inventory = () => {
                   </div>
                 ))}
               </div>
+              <div className="text-right font-black text-brand-dark text-lg">Custo: R$ {calculateRecipeCost(recipeForm.ingredients).toFixed(2)}</div>
             </>
           )}
           <Button type="submit" className="mt-4">Salvar</Button>
