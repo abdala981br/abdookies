@@ -15,17 +15,15 @@ export const useOperations = () => {
     try {
       const qOnline = query(collection(db, "online_orders"), where("status", "==", "pending"), where("adminUid", "==", adminUid));
       const qManual = query(collection(db, `admins/${adminUid}/reservations`), where("status", "==", "pending"));
+      
       const snapOnline = await getDocs(qOnline);
       const snapManual = await getDocs(qManual);
+      
       let allOrders = [
         ...snapOnline.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'online' })),
         ...snapManual.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'manual' }))
       ];
-      allOrders = allOrders.sort((a, b) => {
-        const dateA = a.customerInfo?.date || a.date || '9999-12-31';
-        const dateB = b.customerInfo?.date || b.date || '9999-12-31';
-        return dateA.localeCompare(dateB);
-      });
+      
       setPendingOrders(allOrders);
     } catch (error) { console.error(error); } 
     finally { setLoading(false); }
@@ -39,9 +37,11 @@ export const useOperations = () => {
     } catch (error) {}
   }, []);
 
+  // MATEMÁTICA PERFEITA DE ESTOQUE (Só tira do banco físico quando VENDER)
   const deductStock = async (items) => {
     if (!items) return;
     const promises = items.map(async (item) => {
+      if (!item.id) return;
       const prodRef = doc(db, `admins/${adminUid}/products`, item.id);
       const prodSnap = await getDoc(prodRef);
       if (prodSnap.exists()) {
@@ -58,7 +58,7 @@ export const useOperations = () => {
     try {
       await addDoc(collection(db, `admins/${adminUid}/sales`), { ...saleData, createdAt: serverTimestamp() });
       if (saleData.type === 'pos' || saleData.type === 'quick_sale') {
-        await deductStock(saleData.items);
+        await deductStock(saleData.items); // Venda Balcão dá baixa na hora!
       }
       return true;
     } catch (error) { return false; }
@@ -77,6 +77,9 @@ export const useOperations = () => {
         type: order.source === 'online' ? 'site_order' : 'manual_order',
         date: new Date().toISOString()
       });
+      
+      // O PULO DO GATO: Como acabou de entregar a reserva, AGORA DÁ BAIXA!
+      await deductStock(order.items);
       await fetchPendingOrders();
     } catch (error) {}
   };
@@ -85,12 +88,10 @@ export const useOperations = () => {
     if (!adminUid) return;
     try {
       await addDoc(collection(db, `admins/${adminUid}/reservations`), { ...orderData, status: 'pending', createdAt: serverTimestamp() });
-      await deductStock(orderData.items);
       await fetchPendingOrders();
     } catch (error) {}
   };
 
-  // NOVA FUNÇÃO: EDITAR DADOS DO CLIENTE NO PEDIDO ANTES DE ENTREGAR
   const updateOrder = async (editedOrder) => {
     if (!adminUid) return;
     try {
@@ -107,9 +108,20 @@ export const useOperations = () => {
     } catch (error) {}
   };
 
+  // NOVA FUNÇÃO: PINAR/DESPINAR PEDIDOS MANUALMENTE
+  const togglePinOrder = async (order) => {
+    if (!adminUid) return;
+    try {
+      const newPinStatus = !order.isPinned;
+      if (order.source === 'online') await updateDoc(doc(db, "online_orders", order.id), { isPinned: newPinStatus });
+      else await updateDoc(doc(db, `admins/${adminUid}/reservations`, order.id), { isPinned: newPinStatus });
+      await fetchPendingOrders();
+    } catch (error) {}
+  };
+
   const deleteOrder = async (order) => {
     if (!adminUid) return;
-    if(window.confirm("Certeza que deseja cancelar este pedido? (O estoque NÃO voltará automaticamente, ajuste no catálogo se necessário)")) {
+    if(window.confirm("Certeza que deseja cancelar e excluir este pedido da fila?")) {
       try {
         if (order.source === 'online') await deleteDoc(doc(db, "online_orders", order.id));
         else await deleteDoc(doc(db, `admins/${adminUid}/reservations`, order.id));
@@ -118,5 +130,5 @@ export const useOperations = () => {
     }
   };
 
-  return { pendingOrders, salesHistory, loading, fetchPendingOrders, fetchSalesHistory, registerSale, completeOrder, addManualOrder, updateOrder, deleteOrder };
+  return { pendingOrders, salesHistory, loading, fetchPendingOrders, fetchSalesHistory, registerSale, completeOrder, addManualOrder, updateOrder, togglePinOrder, deleteOrder };
 };
