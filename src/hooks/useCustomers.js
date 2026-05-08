@@ -5,7 +5,6 @@ import { db } from '../services/firebase';
 export const useCustomers = () => {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
-
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchCustomers = useCallback(async () => {
@@ -20,7 +19,7 @@ export const useCustomers = () => {
 
   const addCustomer = async (data) => {
     if (!adminUid) return;
-    await addDoc(collection(db, `admins/${adminUid}/customers`), { ...data, purchases: 0 });
+    await addDoc(collection(db, `admins/${adminUid}/customers`), { ...data, purchases: 0, totalSpent: 0, favoriteCookies: {}, favoriteDays: {} });
     await fetchCustomers();
   };
 
@@ -30,12 +29,9 @@ export const useCustomers = () => {
     await fetchCustomers();
   };
 
-  // A FUNÇÃO CORRIGIDA ESTÁ AQUI
   const updateOrMergeCustomer = async (sourceId, newData) => {
     if (!adminUid) return;
     const customersRef = collection(db, `admins/${adminUid}/customers`);
-    
-    // O newData.name agora é garantido ser string
     const newNameSafe = newData.name ? newData.name.trim() : '';
     const newReferredBySafe = newData.referredBy ? newData.referredBy.trim() : '';
     
@@ -43,36 +39,25 @@ export const useCustomers = () => {
     const duplicateSnapshot = await getDocs(q);
     const sourceDoc = customers.find(c => c.id === sourceId);
 
-    // Se NÃO tem nome duplicado, APENAS ATUALIZA O CLIENTE (Nome e Indicação)
     if (duplicateSnapshot.empty) {
-      await updateDoc(doc(db, `admins/${adminUid}/customers`, sourceId), { 
-        name: newNameSafe,
-        referredBy: newReferredBySafe
-      });
+      await updateDoc(doc(db, `admins/${adminUid}/customers`, sourceId), { name: newNameSafe, referredBy: newReferredBySafe });
       await fetchCustomers();
       return { merged: false };
     }
 
     const targetDoc = duplicateSnapshot.docs[0];
-    
-    // Se ele achou ele mesmo na busca, só atualiza os dados
     if (sourceId === targetDoc.id) {
-      await updateDoc(doc(db, `admins/${adminUid}/customers`, sourceId), { 
-        referredBy: newReferredBySafe 
-      });
+      await updateDoc(doc(db, `admins/${adminUid}/customers`, sourceId), { referredBy: newReferredBySafe });
       await fetchCustomers();
       return { merged: false };
     }
 
-    // SE ACHOU DUPLICADO DE VERDADE, FAZ O MERGE!
     const batch = writeBatch(db);
     const newTotalPurchases = (targetDoc.data().purchases || 0) + (sourceDoc.purchases || 0);
+    const newTotalSpent = (targetDoc.data().totalSpent || 0) + (sourceDoc.totalSpent || 0);
     
-    batch.update(targetDoc.ref, { 
-      purchases: newTotalPurchases,
-      referredBy: newReferredBySafe || targetDoc.data().referredBy || ''
-    });
-
+    batch.update(targetDoc.ref, { purchases: newTotalPurchases, totalSpent: newTotalSpent, referredBy: newReferredBySafe || targetDoc.data().referredBy || '' });
+    
     const referralsQ = query(customersRef, where("referredBy", "==", sourceDoc.name));
     const referralsSnap = await getDocs(referralsQ);
     referralsSnap.forEach(refDoc => batch.update(refDoc.ref, { referredBy: newNameSafe }));
@@ -83,18 +68,58 @@ export const useCustomers = () => {
     return { merged: true, newName: newNameSafe };
   };
 
-  const trackCustomerPurchase = async (customerName, referredBy = '') => {
+  // O NOVO RASTREADOR DE INTELIGÊNCIA
+  const trackCustomerPurchase = async (customerName, referredBy = '', orderData = null) => {
     if (!adminUid || !customerName) return;
     const customersRef = collection(db, `admins/${adminUid}/customers`);
     const q = query(customersRef, where("name", "==", customerName.trim()));
     const snapshot = await getDocs(q);
 
+    // Extrai os dados do pedido (Dias da Semana e Cookies)
+    let addedSpent = 0;
+    let newItems = {};
+    let dayOfWeek = null;
+    
+    if (orderData) {
+      addedSpent = orderData.total || 0;
+      if (orderData.date) {
+        const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+        dayOfWeek = days[new Date(orderData.date).getDay()]; // Pega o dia da semana!
+      }
+      if (orderData.items) {
+        orderData.items.forEach(item => { newItems[item.name] = item.quantity; });
+      }
+    }
+
     if (snapshot.empty) {
-      await addDoc(customersRef, { name: customerName.trim(), referredBy: referredBy.trim(), purchases: 1 });
+      // CLIENTE NOVO
+      const favDays = dayOfWeek ? { [dayOfWeek]: 1 } : {};
+      await addDoc(customersRef, { 
+        name: customerName.trim(), referredBy: referredBy.trim(), 
+        purchases: 1, totalSpent: addedSpent, 
+        favoriteCookies: newItems, favoriteDays: favDays 
+      });
     } else {
+      // CLIENTE ANTIGO (Atualiza o Perfil dele)
       const existingDoc = snapshot.docs[0];
-      const newPurchases = (existingDoc.data().purchases || 0) + 1;
-      await updateDoc(existingDoc.ref, { purchases: newPurchases });
+      const data = existingDoc.data();
+      
+      const updatedCookies = { ...(data.favoriteCookies || {}) };
+      Object.keys(newItems).forEach(cookie => {
+        updatedCookies[cookie] = (updatedCookies[cookie] || 0) + newItems[cookie];
+      });
+
+      const updatedDays = { ...(data.favoriteDays || {}) };
+      if (dayOfWeek) {
+        updatedDays[dayOfWeek] = (updatedDays[dayOfWeek] || 0) + 1;
+      }
+
+      await updateDoc(existingDoc.ref, { 
+        purchases: (data.purchases || 0) + 1,
+        totalSpent: (data.totalSpent || 0) + addedSpent,
+        favoriteCookies: updatedCookies,
+        favoriteDays: updatedDays
+      });
     }
   };
 
