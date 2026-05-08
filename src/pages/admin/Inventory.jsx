@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, CalendarOff, AlertTriangle, ShoppingCart, Check, X } from 'lucide-react';
+import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, CalendarOff, ShoppingCart, Check, X, AlertTriangle } from 'lucide-react';
 import { useInventory } from '../../hooks/useInventory';
 import { useCatalog } from '../../hooks/useCatalog';
+import { useOperations } from '../../hooks/useOperations'; 
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
@@ -10,6 +11,7 @@ import { Input } from '../../components/ui/Input';
 export const Inventory = () => {
   const { ingredients, baseRecipes, blockedDates, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch, toggleBlockedDate } = useInventory();
   const { products, fetchProducts, batchUpdateStock } = useCatalog();
+  const { pendingOrders, fetchPendingOrders } = useOperations(); // NOVO: Para cruzar com a fila!
   
   const [activeTab, setActiveTab] = useState('ingredients');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -23,7 +25,7 @@ export const Inventory = () => {
   const [calcDate, setCalcDate] = useState(new Date().toISOString().split('T')[0]);
   const [allocations, setAllocations] = useState([]); 
 
-  useEffect(() => { fetchInventory(); fetchProducts(); }, [fetchInventory, fetchProducts]);
+  useEffect(() => { fetchInventory(); fetchProducts(); fetchPendingOrders(); }, [fetchInventory, fetchProducts, fetchPendingOrders]);
 
   const openModal = (item = null) => {
     if (activeTab === 'ingredients') setIngForm(item ? { ...item } : { name: '', packagePrice: '', packageSize: '', currentStock: '', hasWaste: false });
@@ -79,7 +81,7 @@ export const Inventory = () => {
   const handleLaunchBatch = async () => {
     if (!canProduce) return alert("Falta ingredientes! Verifique a lista de compras.");
     if (leftoverDough < 0) return alert("Você está usando mais massa do que a receita produz!");
-    if(!window.confirm(`Você vai assar e enviar os cookies para a vitrine no dia ${calcDate.split('-').reverse().join('/')}. Os ingredientes serão descontados do seu estoque. Confirmar?`)) return;
+    if(!window.confirm(`Você vai assar e enviar os cookies para a vitrine no dia ${calcDate.split('-').reverse().join('/')}. Os ingredientes serão descontados do seu estoque físico. Confirmar?`)) return;
 
     const deductSuccess = await deductIngredientsForBatch(calcRecipeId, calcMultiplier);
     if(!deductSuccess) return alert("Erro ao baixar insumos.");
@@ -91,8 +93,46 @@ export const Inventory = () => {
     });
 
     const success = await batchUpdateStock(updates);
-    if (success) { alert("Fornada Injetada! Estoque Atualizado!"); setAllocations([]); setCalcRecipeId(''); setIsCalcOpen(false); }
+    if (success) { alert("Fornada Injetada! Estoque de Insumos Atualizado!"); setAllocations([]); setCalcRecipeId(''); setIsCalcOpen(false); }
   };
+
+  // MATEMÁTICA DE LISTA DE COMPRAS GERAL DA COZINHA (Baseado nos cookies pendentes do PDV)
+  const getIngredientDemand = () => {
+    const demandMap = {}; // { 'idIngrediente': qtdGramaQueFalta }
+    
+    // 1. Acha todos os cookies pendentes e junta
+    pendingOrders.forEach(order => {
+      if (order.items) {
+        order.items.forEach(item => {
+          const product = products.find(p => p.name === item.name);
+          if (product && product.recipeItems) {
+            
+            // 2. Olha a ficha técnica de cada cookie pendente
+            product.recipeItems.forEach(ri => {
+              if (ri.type === 'ingredient') {
+                if(!demandMap[ri.id]) demandMap[ri.id] = 0;
+                demandMap[ri.id] += ri.amount * item.quantity;
+              } else if (ri.type === 'baseRecipe') {
+                // Se é uma receita base, destrincha ela nos ingredientes
+                const baseRec = baseRecipes.find(b => b.id === ri.id);
+                if (baseRec && baseRec.ingredients) {
+                  const massMultiplier = ri.amount / baseRec.yieldAmount; 
+                  baseRec.ingredients.forEach(bi => {
+                    if(!demandMap[bi.ingredientId]) demandMap[bi.ingredientId] = 0;
+                    demandMap[bi.ingredientId] += (bi.amount * massMultiplier) * item.quantity;
+                  });
+                }
+              }
+            });
+
+          }
+        });
+      }
+    });
+    return demandMap;
+  };
+
+  const currentDemand = getIngredientDemand();
 
   return (
     <div className="flex flex-col gap-6">
@@ -101,45 +141,92 @@ export const Inventory = () => {
         <Button onClick={() => setIsCalcOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white"><Calculator size={20} className="mr-2 hidden sm:block"/> Preparar Vitrine</Button>
       </div>
 
-      {/* TABS COM O BOTÃO DE ADICIONAR RESTAURADO */}
       <div className="flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
         <div className="flex gap-2 overflow-x-auto pb-1">
-          <button onClick={() => setActiveTab('ingredients')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'ingredients' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Apple size={18} /> Insumos</button>
+          <button onClick={() => setActiveTab('ingredients')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'ingredients' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Apple size={18} /> Insumos & Compras</button>
           <button onClick={() => setActiveTab('recipes')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'recipes' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Beaker size={18} /> Massas (Base)</button>
         </div>
-        {/* O BOTÃO VOLTOU AQUI: */}
         <Button onClick={() => openModal()} className="h-9 text-sm shrink-0 mb-1"><Plus size={16} className="mr-1"/> {activeTab === 'ingredients' ? 'Novo Insumo' : 'Nova Receita'}</Button>
       </div>
 
       <div className="mt-2">
         {loading ? <p className="text-gray-500 animate-pulse">Carregando...</p> : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {activeTab === 'ingredients' && ingredients.map(ing => (
-              <Card key={ing.id} className="relative">
-                {ing.hasWaste && <span className="absolute top-2 right-2 bg-red-100 text-red-600 text-[10px] px-2 py-1 rounded font-bold">2% Desperdício</span>}
-                <div className="flex justify-between items-start mb-2"><h3 className="font-bold text-lg text-gray-800 dark:text-white">{ing.name}</h3></div>
-                <p className="text-sm text-gray-500">Pacote: {ing.packageSize}g (R$ {Number(ing.packagePrice).toFixed(2)})</p>
-                <p className={`text-sm font-bold mt-2 ${ing.currentStock <= 0 ? 'text-red-500' : 'text-gray-800 dark:text-white'}`}>Estoque: {ing.currentStock}g</p>
-                <div className="flex gap-2 mt-4"><button onClick={() => openModal(ing)} className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-blue-500"><Edit size={18}/></button><button onClick={() => deleteIngredient(ing.id)} className="p-2 bg-red-50 dark:bg-red-900/20 rounded-lg text-red-500"><Trash2 size={18}/></button></div>
-              </Card>
-            ))}
+          <div className="flex flex-col gap-4">
+            
+            {/* ABA 1: LISTA INTELIGENTE DE INSUMOS */}
+            {activeTab === 'ingredients' && (
+              <Card className="p-0 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">
+                        <th className="p-4 font-bold">Insumo</th>
+                        <th className="p-4 font-bold">Pacote (R$)</th>
+                        <th className="p-4 font-bold">Na Despensa</th>
+                        <th className="p-4 font-bold">Exigido (Fila)</th>
+                        <th className="p-4 font-bold">Status</th>
+                        <th className="p-4 font-bold text-center">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                      {ingredients.map(ing => {
+                        const requiredGrams = Math.ceil(currentDemand[ing.id] || 0);
+                        const isCritical = ing.currentStock < requiredGrams;
+                        const toBuy = isCritical ? Math.ceil((requiredGrams - ing.currentStock) / ing.packageSize) : 0;
 
-            {activeTab === 'recipes' && baseRecipes.map(rec => {
-              const cost = calculateRecipeCost(rec.ingredients);
-              return (
-                <Card key={rec.id} className="border-l-4 border-blue-500">
-                  <h3 className="font-bold text-lg mb-2 text-gray-800 dark:text-white">{rec.name}</h3>
-                  <p className="text-sm text-gray-500">Rendimento: {rec.yieldAmount}g</p>
-                  <p className="text-sm font-bold text-brand-dark mt-2">Custo: R$ {cost.toFixed(2)}</p>
-                  <div className="flex gap-2 mt-4 border-t border-gray-100 dark:border-gray-700 pt-2"><button onClick={() => openModal(rec)} className="text-blue-500"><Edit size={18}/></button></div>
-                </Card>
-              )
-            })}
+                        return (
+                          <tr key={ing.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                            <td className="p-4 font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                              {ing.name} {ing.hasWaste && <span className="bg-red-100 text-red-600 text-[9px] px-1.5 py-0.5 rounded" title="2% Quebra">2%</span>}
+                            </td>
+                            <td className="p-4 text-sm text-gray-600 dark:text-gray-400">R$ {ing.packagePrice.toFixed(2)} <span className="text-xs">/{ing.packageSize}g</span></td>
+                            <td className="p-4 font-black text-brand-dark">{ing.currentStock}g</td>
+                            <td className="p-4 text-sm text-gray-500">{requiredGrams}g</td>
+                            <td className="p-4">
+                              {isCritical ? (
+                                <span className="inline-flex items-center gap-1 bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap">
+                                  <AlertTriangle size={12}/> Comprar {toBuy}x
+                                </span>
+                              ) : (
+                                <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold">OK</span>
+                              )}
+                            </td>
+                            <td className="p-4">
+                              <div className="flex gap-2 justify-center">
+                                <button onClick={() => openModal(ing)} className="p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded text-blue-500 hover:bg-blue-100"><Edit size={16}/></button>
+                                <button onClick={() => deleteIngredient(ing.id)} className="p-1.5 bg-red-50 dark:bg-red-900/20 rounded text-red-500 hover:bg-red-100"><Trash2 size={16}/></button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+
+            {/* ABA 2: RECEITAS MÃES */}
+            {activeTab === 'recipes' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {baseRecipes.map(rec => {
+                  const cost = calculateRecipeCost(rec.ingredients);
+                  return (
+                    <Card key={rec.id} className="border-l-4 border-blue-500">
+                      <h3 className="font-bold text-lg mb-2 text-gray-800 dark:text-white">{rec.name}</h3>
+                      <p className="text-sm text-gray-500">Rendimento: {rec.yieldAmount}g</p>
+                      <p className="text-sm font-bold text-brand-dark mt-2">Custo: R$ {cost.toFixed(2)}</p>
+                      <div className="flex gap-2 mt-4 border-t border-gray-100 dark:border-gray-700 pt-2"><button onClick={() => openModal(rec)} className="text-blue-500"><Edit size={18}/></button></div>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* A CALCULADORA FICA IGUAL */}
+      {/* CALCULADORA (Permanece Intocada) */}
       {isCalcOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4 transition-all">
           <div className="bg-white dark:bg-gray-900 w-full max-w-2xl h-full md:rounded-2xl shadow-2xl flex flex-col animate-in slide-in-from-right">
