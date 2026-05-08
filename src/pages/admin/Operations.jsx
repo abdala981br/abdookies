@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Edit, AlertTriangle, Phone, UserPlus } from 'lucide-react';
+import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Edit, AlertTriangle, Phone, UserPlus, Pin } from 'lucide-react';
 import { useOperations } from '../../hooks/useOperations';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useCustomers } from '../../hooks/useCustomers';
@@ -9,7 +9,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 
 export const Operations = () => {
-  const { pendingOrders, fetchPendingOrders, registerSale, completeOrder, addManualOrder, deleteOrder, updateOrder } = useOperations();
+  const { pendingOrders, fetchPendingOrders, registerSale, completeOrder, addManualOrder, deleteOrder, updateOrder, togglePinOrder } = useOperations();
   const { products, fetchProducts } = useCatalog();
   const { customers, trackCustomerPurchase, fetchCustomers } = useCustomers();
   
@@ -56,23 +56,27 @@ export const Operations = () => {
     if (!customerName.trim()) return alert("O Nome do Cliente é OBRIGATÓRIO!");
 
     const finalNotes = pdvNotes + (discountApplied > 0 ? ` [Desc. de R$ ${discountApplied.toFixed(2)}]` : '');
+    const todayStr = new Date().toISOString().split('T')[0];
 
     const success = await registerSale({ 
-      customerName, referredBy, items: pdvCart, total: pdvTotal, subtotal: pdvSubtotal, discount: discountApplied, notes: finalNotes, type: 'pos' 
+      customerName, referredBy, items: pdvCart, total: pdvTotal, subtotal: pdvSubtotal, discount: discountApplied, notes: finalNotes, type: 'pos', date: todayStr 
     });
     
     if (success) { 
-      await trackCustomerPurchase(customerName, referredBy);
+      // JOGA PRO NOVO CRM INTELIGENTE COM OS DADOS DO PEDIDO
+      await trackCustomerPurchase(customerName, referredBy, { items: pdvCart, total: pdvTotal, date: todayStr });
       setPdvCart([]); setCustomerName(''); setReferredBy(''); setPdvNotes(''); setDiscountType('none'); setDiscountValue('');
-      alert("Venda registrada com sucesso!"); 
+      alert("Venda registrada e CRM atualizado!"); 
     }
   };
 
   const handleCompleteOrder = async (order) => {
     const name = order.customerInfo?.name || order.customerName;
     const refBy = order.customerInfo?.referredBy || order.referredBy || '';
+    const date = order.customerInfo?.date || order.date;
+    
     await completeOrder(order);
-    await trackCustomerPurchase(name, refBy);
+    await trackCustomerPurchase(name, refBy, { items: order.items, total: order.total, date });
   };
 
   const handleAddManualOrder = async (e) => {
@@ -93,7 +97,36 @@ export const Operations = () => {
     setIsEditOrderModalOpen(false);
   };
 
-  const filteredOrders = pendingOrders.filter(order => filterDate === '' || (order.customerInfo?.date || order.date) === filterDate);
+  // MATEMÁTICA DO ESTOQUE LIVRE
+  const getReservedCount = (productName) => {
+    let count = 0;
+    pendingOrders.forEach(order => { if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; }); });
+    return count;
+  };
+
+  // ORDENAÇÃO E PINAGEM AUTOMÁTICA
+  const todayStr = new Date().toISOString().split('T')[0];
+  const isAutoPinned = (orderDate) => {
+    if (!orderDate) return false;
+    const oDate = new Date(orderDate);
+    const tDate = new Date(todayStr);
+    const diffDays = Math.ceil((oDate - tDate) / (1000 * 60 * 60 * 24));
+    return diffDays >= 0 && diffDays <= 2; // É pra hoje ou nos próximos 2 dias? Auto-pin!
+  };
+
+  let sortedOrders = [...pendingOrders].sort((a, b) => {
+    const dateA = a.customerInfo?.date || a.date || '9999-12-31';
+    const dateB = b.customerInfo?.date || b.date || '9999-12-31';
+    
+    const pinA = a.isPinned || isAutoPinned(dateA);
+    const pinB = b.isPinned || isAutoPinned(dateB);
+    
+    if (pinA && !pinB) return -1;
+    if (!pinA && pinB) return 1;
+    return dateA.localeCompare(dateB);
+  });
+
+  const filteredOrders = sortedOrders.filter(order => filterDate === '' || (order.customerInfo?.date || order.date) === filterDate);
   const kitchenSummary = {};
   filteredOrders.forEach(order => {
     if (order.items) order.items.forEach(item => { if(!kitchenSummary[item.name]) kitchenSummary[item.name] = 0; kitchenSummary[item.name] += item.quantity; });
@@ -116,14 +149,17 @@ export const Operations = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="flex flex-col gap-4">
             <Card className="flex flex-col gap-4">
-              <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-2">Produtos (Clique para add)</h2>
+              <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-2">Produtos (Livre P/ Venda)</h2>
               <div className="grid grid-cols-2 gap-3 mb-4">
-                {products.map(p => (
-                  <button key={p.id} onClick={() => addToPdv(p)} className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-brand text-left transition-all">
+                {products.map(p => {
+                  const available = Math.max(0, (p.stock || 0) - getReservedCount(p.name));
+                  return (
+                  <button key={p.id} onClick={() => addToPdv(p)} className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-brand text-left transition-all relative overflow-hidden">
                     <p className="font-bold text-gray-800 dark:text-white truncate">{p.name}</p>
                     <p className="text-brand-dark font-black text-sm">R$ {p.price.toFixed(2)}</p>
+                    <div className={`absolute top-0 right-0 px-2 py-0.5 text-[10px] font-bold rounded-bl-lg ${available > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>Livre: {available}</div>
                   </button>
-                ))}
+                )})}
               </div>
             </Card>
 
@@ -201,16 +237,15 @@ export const Operations = () => {
               const refBy = order.customerInfo?.referredBy || order.referredBy || '';
               const phone = order.customerInfo?.phone || '';
               const notes = order.customerInfo?.notes || order.notes || '';
+              const date = order.customerInfo?.date || order.date;
+              const isPinned = order.isPinned || isAutoPinned(date);
 
               return (
-              <Card key={order.id} className={`flex flex-col md:flex-row justify-between gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative`}>
+              <Card key={order.id} className={`flex flex-col md:flex-row justify-between gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative ${isPinned ? 'ring-2 ring-yellow-400 bg-yellow-50/30 dark:bg-yellow-900/10' : ''}`}>
                 
                 <div className="absolute top-2 right-2 flex items-center gap-2">
-                  <button onClick={() => {
-                    const editedOrder = { ...order, editName: name, editRefBy: refBy };
-                    setEditingOrder(editedOrder);
-                    setIsEditOrderModalOpen(true);
-                  }} className="text-blue-400 hover:text-blue-600 p-1"><Edit size={16}/></button>
+                  <button onClick={() => togglePinOrder(order)} className={`p-1 ${isPinned ? 'text-yellow-500' : 'text-gray-300 hover:text-yellow-500'}`} title="Destacar"><Pin size={16} fill={isPinned ? 'currentColor' : 'none'}/></button>
+                  <button onClick={() => { setEditingOrder({ ...order, editName: name, editRefBy: refBy }); setIsEditOrderModalOpen(true); }} className="text-blue-400 hover:text-blue-600 p-1"><Edit size={16}/></button>
                   <button onClick={() => deleteOrder(order)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>
                 </div>
 
@@ -221,10 +256,10 @@ export const Operations = () => {
                   </div>
                   
                   <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-sm text-gray-600 dark:text-gray-400">
-                    <p className="flex items-center gap-1 font-bold text-gray-800 dark:text-gray-300"><Clock size={14} /> Para: {order.customerInfo?.date || order.date}</p>
+                    <p className={`flex items-center gap-1 font-bold ${isPinned ? 'text-red-500' : 'text-gray-800 dark:text-gray-300'}`}><Clock size={14} /> Para: {date}</p>
                     {phone && <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-green-600 dark:text-green-500 hover:underline"><Phone size={14}/> {phone}</a>}
                     {refBy && <p className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 w-max px-2 py-0.5 rounded mt-1">Indicação: {refBy}</p>}
-                    <p className="text-xs font-bold uppercase tracking-wider">{order.source === 'online' ? '🌐 Site' : '📝 Manual'}</p>
+                    <p className="text-xs font-bold uppercase tracking-wider mt-1">{order.source === 'online' ? '🌐 Site' : '📝 Manual'}</p>
                   </div>
                   
                   <div className="mt-2 pl-3 border-l-2 border-gray-200 dark:border-gray-700">
@@ -266,6 +301,7 @@ export const Operations = () => {
         </div>
       )}
 
+      {/* MODAL DE EDIÇÃO */}
       <Modal isOpen={isEditOrderModalOpen} onClose={() => setIsEditOrderModalOpen(false)} title="Corrigir Dados do Cliente">
         <form onSubmit={handleEditOrderSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente (Correto)" list="customerNamesList" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
@@ -275,6 +311,7 @@ export const Operations = () => {
         </form>
       </Modal>
 
+      {/* MODAL ENCOMENDA MANUAL */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nova Encomenda Manual">
         <form onSubmit={handleAddManualOrder} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente" list="customerNamesList" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
