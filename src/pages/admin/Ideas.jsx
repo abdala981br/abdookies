@@ -3,31 +3,29 @@ import { Lightbulb, MessageSquare, Package, ArrowUpCircle, Trash2, Merge, Star, 
 import { useIdeas } from '../../hooks/useIdeas';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { Button } from '../../components/ui/Button'; 
+import { Button } from '../../components/ui/Button';
 
 export const Ideas = () => {
-  const { ideas, loading, fetchIdeas, upvoteIdea, deleteIdea } = useIdeas();
+  const { ideas, loading, fetchIdeas, upvoteIdea, deleteIdea, mergeIdeas } = useIdeas();
   const [activeTab, setActiveTab] = useState('sabor');
   
-  // ESTADOS DO MERGE DE IDEIAS
   const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
-  const [sourceIdea, setSourceIdea] = useState(null); // A ideia que vai ser absorvida
-  const [targetIdeaId, setTargetIdeaId] = useState(''); // A ideia principal que vai ficar
+  const [sourceIdea, setSourceIdea] = useState(null); 
+  const [targetIdeaId, setTargetIdeaId] = useState(''); 
 
   useEffect(() => { fetchIdeas(); }, [fetchIdeas]);
 
   const filteredIdeas = ideas.filter(i => i.type === activeTab);
 
+  // A CHAMADA PARA A NOVA FUNÇÃO PODEROSA AQUI
   const handleMergeSubmit = async (e) => {
     e.preventDefault();
     if (!targetIdeaId) return alert("Selecione a ideia principal!");
     if (sourceIdea.id === targetIdeaId) return alert("Você não pode mesclar a ideia com ela mesma!");
 
-    // Aqui daríamos o upvote "N vezes" e depois excluiríamos a fonte. 
-    // Para simplificar a lógica na UI com os hooks atuais: 
-    // Nós somamos 1 voto na ideia principal (Target) e apagamos a ideia Fonte (Source), transferindo os créditos.
-    await upvoteIdea(targetIdeaId);
-    await deleteIdea(sourceIdea.id, false); // Passa false para não perguntar confirmação de novo
+    // A Mágica de fundir as duas preservando a comunidade:
+    await mergeIdeas(sourceIdea, targetIdeaId);
+    
     setIsMergeModalOpen(false);
     setSourceIdea(null);
   };
@@ -36,6 +34,12 @@ export const Ideas = () => {
     setSourceIdea(idea);
     setTargetIdeaId('');
     setIsMergeModalOpen(true);
+  };
+
+  const getIcon = (type) => {
+    if (type === 'sabor') return <Lightbulb className="text-yellow-500" />;
+    if (type === 'produto') return <Package className="text-brand-dark" />;
+    return <MessageSquare className="text-blue-500" />;
   };
 
   return (
@@ -65,17 +69,20 @@ export const Ideas = () => {
               <div className={`absolute top-0 left-0 w-full h-2 rounded-t-xl ${activeTab === 'sabor' ? 'bg-yellow-400' : activeTab === 'produto' ? 'bg-brand' : 'bg-blue-500'}`} />
               
               <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-2 text-sm text-gray-500 font-bold bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-full">
-                  {idea.name || 'Anônimo'}
+                
+                {/* OS NOMES DOS AUTORES (AGORA PODEM SER VÁRIOS) */}
+                <div className="flex items-center gap-2 text-xs text-gray-500 font-bold bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-full max-w-[60%]">
+                  {getIcon(idea.type)}
+                  <span className="truncate" title={idea.name || 'Anônimo'}>Por: {idea.name || 'Anônimo'}</span>
                 </div>
                 
                 {activeTab !== 'feedback' ? (
-                  <div className="flex flex-col items-center bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-lg border dark:border-gray-700">
+                  <div className="flex flex-col items-center bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-lg border dark:border-gray-700 shrink-0">
                     <span className="text-lg font-black text-brand-dark">{idea.upvotes || 1}</span>
                     <span className="text-[10px] text-gray-500 uppercase">Votos</span>
                   </div>
                 ) : (
-                  idea.canPublish && <span className="bg-green-100 text-green-700 text-[10px] px-2 py-1 rounded font-bold uppercase flex items-center gap-1"><Star size={12}/> Autorizado</span>
+                  idea.canPublish && <span className="bg-green-100 text-green-700 text-[10px] px-2 py-1 rounded font-bold uppercase flex items-center gap-1 shrink-0"><Star size={12}/> Autorizado</span>
                 )}
               </div>
 
@@ -108,26 +115,26 @@ export const Ideas = () => {
         </div>
       )}
 
-      {/* MODAL DE MESCLAR IDEIAS */}
       <Modal isOpen={isMergeModalOpen} onClose={() => setIsMergeModalOpen(false)} title="Agrupar Ideias">
         <form onSubmit={handleMergeSubmit} className="flex flex-col gap-4">
           <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-            <p className="text-sm font-bold text-gray-500 mb-1">A ideia que será absorvida (apagada):</p>
-            <p className="text-gray-900 dark:text-white font-medium italic">"{sourceIdea?.text}"</p>
+            <p className="text-sm font-bold text-gray-500 mb-1">A ideia que será fundida e apagada:</p>
+            <p className="text-gray-900 dark:text-white font-medium italic mb-2">"{sourceIdea?.text}"</p>
+            <p className="text-xs text-brand-dark font-bold">Autoria de: {sourceIdea?.name}</p>
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Escolha a ideia principal (que vai receber o voto e continuar viva):</label>
+            <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Escolha a ideia principal (Que vai receber os votos e o nome do autor):</label>
             <select required className="p-3 border rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-white outline-none" value={targetIdeaId} onChange={e => setTargetIdeaId(e.target.value)}>
               <option value="">Selecione a ideia equivalente...</option>
               {filteredIdeas.filter(i => i.id !== sourceIdea?.id).map(i => (
-                <option key={i.id} value={i.id}>"{i.text.substring(0, 50)}..."</option>
+                <option key={i.id} value={i.id}>"{i.text.substring(0, 50)}..." (Por: {i.name})</option>
               ))}
             </select>
           </div>
 
           <Button type="submit" className="mt-4 bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white">
-            <Merge size={18} className="mr-2"/> Transferir Voto e Apagar
+            <Merge size={18} className="mr-2"/> Transferir Votos e Nomes
           </Button>
         </form>
       </Modal>
