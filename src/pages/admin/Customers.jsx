@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, UserPlus, GitMerge, Trash2, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, Award } from 'lucide-react';
+import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, CalendarDays, History, Lightbulb, MessageSquare } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -27,13 +27,19 @@ const NetworkTree = ({ customerName, customers, level = 0 }) => {
 };
 
 export const Customers = () => {
-  const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer } = useCustomers();
+  const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, fetchCustomerDossier } = useCustomers();
   
   const [activeTab, setActiveTab] = useState('list');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '' });
   const [sortType, setSortType] = useState('name_asc');
+
+  // ESTADOS DO DOSSIÊ
+  const [isDossierOpen, setIsDossierOpen] = useState(false);
+  const [activeDossier, setActiveDossier] = useState(null);
+  const [dossierData, setDossierData] = useState({ history: [], myIdeas: [] });
+  const [dossierLoading, setDossierLoading] = useState(false);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
@@ -48,6 +54,15 @@ export const Customers = () => {
     if (editingCustomer) await updateOrMergeCustomer(editingCustomer.id, formData);
     else await addCustomer(formData);
     setIsModalOpen(false);
+  };
+
+  const handleOpenDossier = async (customer) => {
+    setActiveDossier(customer);
+    setIsDossierOpen(true);
+    setDossierLoading(true);
+    const data = await fetchCustomerDossier(customer.name);
+    setDossierData(data);
+    setDossierLoading(false);
   };
 
   const getReferralsCount = (name) => {
@@ -75,7 +90,11 @@ export const Customers = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <datalist id="customerNamesList">{customers.map(c => <option key={c.id} value={c.name} />)}</datalist>
+      
+      {/* DATALIST PARA O AUTOCOMPLETE DE INDICAÇÕES */}
+      <datalist id="customerNamesList">
+        {customers.map(c => <option key={c.id} value={c.name} />)}
+      </datalist>
 
       <div className="flex justify-between items-center">
         <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><Users /> Clientes & Rede MLM</h1></div>
@@ -93,6 +112,7 @@ export const Customers = () => {
           <div className="flex flex-wrap items-center gap-2 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
             <span className="text-sm font-bold text-gray-600 dark:text-gray-400 mr-2">Organizar lista por:</span>
             <button onClick={() => setSortType('name_asc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_asc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowDownAZ size={16}/> A-Z</button>
+            <button onClick={() => setSortType('name_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowUpAZ size={16}/> Z-A</button>
             <button onClick={() => setSortType('purchases_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'purchases_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ShoppingCart size={16}/> + Compras</button>
             <button onClick={() => setSortType('spent_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'spent_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><DollarSign size={16}/> LTV (R$ Gasto)</button>
             <button onClick={() => setSortType('referrals_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'referrals_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><Activity size={16}/> + Indicações</button>
@@ -118,12 +138,17 @@ export const Customers = () => {
                     const topCookie = getTopCookie(c.favoriteCookies);
                     return (
                       <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                        <td className="p-4 font-bold text-gray-800 dark:text-white">{c.name || 'Anônimo'}</td>
+                        <td className="p-4 font-black">
+                          <button onClick={() => handleOpenDossier(c)} className="text-brand-dark hover:text-brand transition-colors flex items-center gap-2 text-left">
+                            {c.name || 'Anônimo'}
+                            {refs >= 2 && <Award size={14} className="text-yellow-500"/>}
+                          </button>
+                        </td>
                         <td className="p-4 text-xs text-gray-600 dark:text-gray-400">
                           {c.phone ? <span className="block mb-1">{c.phone}</span> : null}
                           {c.referredBy ? <span className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 px-2 py-0.5 rounded">Ind. de {c.referredBy}</span> : null}
                         </td>
-                        <td className="p-4 font-black">{c.purchases || 0}</td>
+                        <td className="p-4 font-bold">{c.purchases || 0}</td>
                         <td className="p-4 font-bold text-green-600 dark:text-green-500">R$ {(c.totalSpent || 0).toFixed(2)}</td>
                         <td className="p-4">
                           {refs > 0 ? <span className="bg-brand/20 text-brand-dark px-2 py-1 rounded font-bold text-xs flex items-center w-max gap-1"><Award size={12}/> {refs}</span> : <span className="text-gray-400">-</span>}
@@ -147,6 +172,8 @@ export const Customers = () => {
         <Card className="p-8 overflow-x-auto">
           <h2 className="text-lg font-bold mb-6 text-gray-800 dark:text-white">Árvore de Indicações</h2>
           {rootCustomers.map(root => {
+            // A REGRA DE OURO DA ÁRVORE DE VOLTA AQUI!
+            // Esconde roots sem filhos da visão principal da árvore pra não poluir.
             if (getReferralsCount(root.name) === 0) return null; 
             return (
               <div key={root.id} className="mb-8">
@@ -158,13 +185,88 @@ export const Customers = () => {
         </Card>
       )}
 
+      {/* O DOSSIÊ DO CLIENTE */}
+      <Modal isOpen={isDossierOpen} onClose={() => setIsDossierOpen(false)} title={`Perfil do Cliente`}>
+        {activeDossier && (
+          <div className="flex flex-col gap-6">
+            
+            <div className="bg-gradient-to-r from-brand to-brand-dark p-6 rounded-2xl text-yellow-950 shadow-lg">
+              <h2 className="text-2xl font-black mb-1">{activeDossier.name}</h2>
+              <p className="text-sm font-medium opacity-80 mb-4">{activeDossier.phone || 'Sem WhatsApp Cadastrado'}</p>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white/20 p-3 rounded-lg backdrop-blur-sm">
+                  <p className="text-[10px] uppercase font-bold opacity-70 mb-1">Lifetime Value (LTV)</p>
+                  <p className="text-xl font-black">R$ {(activeDossier.totalSpent || 0).toFixed(2)}</p>
+                </div>
+                <div className="bg-white/20 p-3 rounded-lg backdrop-blur-sm">
+                  <p className="text-[10px] uppercase font-bold opacity-70 mb-1">Indicações</p>
+                  <p className="text-xl font-black flex items-center gap-1">{getReferralsCount(activeDossier.name)} <Award size={16}/></p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
+                <p className="text-xs text-gray-500 font-bold mb-2 flex items-center gap-1"><Cookie size={14}/> Top Sabor</p>
+                <p className="font-bold text-brand-dark">{getTopCookie(activeDossier.favoriteCookies)}</p>
+              </div>
+              <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
+                <p className="text-xs text-gray-500 font-bold mb-2 flex items-center gap-1"><CalendarDays size={14}/> Top Dia</p>
+                <p className="font-bold text-blue-600">{getTopCookie(activeDossier.favoriteDays)}</p>
+              </div>
+            </div>
+
+            {dossierLoading ? <p className="text-center py-10 text-gray-400">Carregando histórico...</p> : (
+              <div className="flex flex-col gap-6">
+                
+                {/* TIMELINE DE COMPRAS */}
+                <div>
+                  <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><History size={18}/> Histórico de Compras ({dossierData.history.length})</h3>
+                  <div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-2">
+                    {dossierData.history.length === 0 ? <p className="text-sm text-gray-500">Nenhuma compra registrada.</p> : dossierData.history.map((sale, i) => (
+                      <div key={i} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 p-3 rounded-lg flex justify-between items-center">
+                        <div>
+                          <p className="text-xs text-gray-500 font-bold mb-1">{sale.date?.split('T')[0].split('-').reverse().join('/')}</p>
+                          <div className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                            {sale.items?.map((item, idx) => <span key={idx} className="block">• {item.quantity}x {item.name}</span>)}
+                          </div>
+                        </div>
+                        <span className="font-black text-brand-dark">R$ {sale.total?.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* TIMELINE DE IDEIAS */}
+                {dossierData.myIdeas.length > 0 && (
+                  <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+                    <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><Lightbulb size={18}/> Ideias e Feedbacks ({dossierData.myIdeas.length})</h3>
+                    <div className="flex flex-col gap-3 max-h-40 overflow-y-auto pr-2">
+                      {dossierData.myIdeas.map((idea, i) => (
+                        <div key={i} className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg border border-blue-100 dark:border-blue-800/50">
+                          <p className="text-[10px] text-blue-500 font-bold uppercase tracking-wider mb-1">{idea.type}</p>
+                          <p className="text-sm italic text-gray-700 dark:text-gray-300">"{idea.text}"</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Editar Cliente / Corrigir Indicação">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome Completo" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+          
           <div className="flex flex-col gap-1">
             <Input label="Quem Indicou? (Completar automático)" list="customerNamesList" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} />
-            <p className="text-[10px] text-gray-500 italic mt-1">Dica: Ao digitar as primeiras letras, clique no nome da lista para vincular corretamente o brinde!</p>
+            <p className="text-[10px] text-gray-500 italic mt-1">Dica: Ao digitar as primeiras letras, clique no nome que aparecer na lista para vincular corretamente o brinde!</p>
           </div>
+
           <Button type="submit" className="mt-4">Salvar Alterações</Button>
         </form>
       </Modal>
