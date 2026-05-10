@@ -1,69 +1,135 @@
-import React, { useEffect } from 'react';
-import { Lightbulb, MessageSquare, Package, ArrowUpCircle, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Lightbulb, MessageSquare, Package, ArrowUpCircle, Trash2, Merge, Star, Quote } from 'lucide-react';
 import { useIdeas } from '../../hooks/useIdeas';
 import { Card } from '../../components/ui/Card';
+import { Modal } from '../../components/ui/Modal';
 
 export const Ideas = () => {
   const { ideas, loading, fetchIdeas, upvoteIdea, deleteIdea } = useIdeas();
+  const [activeTab, setActiveTab] = useState('sabor');
+  
+  // ESTADOS DO MERGE DE IDEIAS
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [sourceIdea, setSourceIdea] = useState(null); // A ideia que vai ser absorvida
+  const [targetIdeaId, setTargetIdeaId] = useState(''); // A ideia principal que vai ficar
 
   useEffect(() => { fetchIdeas(); }, [fetchIdeas]);
 
-  const getIcon = (type) => {
-    if (type === 'sabor') return <Lightbulb className="text-yellow-500" />;
-    if (type === 'produto') return <Package className="text-brand-dark" />;
-    return <MessageSquare className="text-blue-500" />;
+  const filteredIdeas = ideas.filter(i => i.type === activeTab);
+
+  const handleMergeSubmit = async (e) => {
+    e.preventDefault();
+    if (!targetIdeaId) return alert("Selecione a ideia principal!");
+    if (sourceIdea.id === targetIdeaId) return alert("Você não pode mesclar a ideia com ela mesma!");
+
+    // Aqui daríamos o upvote "N vezes" e depois excluiríamos a fonte. 
+    // Para simplificar a lógica na UI com os hooks atuais: 
+    // Nós somamos 1 voto na ideia principal (Target) e apagamos a ideia Fonte (Source), transferindo os créditos.
+    await upvoteIdea(targetIdeaId);
+    await deleteIdea(sourceIdea.id, false); // Passa false para não perguntar confirmação de novo
+    setIsMergeModalOpen(false);
+    setSourceIdea(null);
+  };
+
+  const openMergeModal = (idea) => {
+    setSourceIdea(idea);
+    setTargetIdeaId('');
+    setIsMergeModalOpen(true);
   };
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2">
-          <Lightbulb /> Central de Ideias & Feedbacks
+          <Lightbulb /> Central de Comunidade
         </h1>
-        <p className="text-sm text-gray-500">Veja o que sua comunidade está pedindo e junte votos!</p>
+        <p className="text-sm text-gray-500">Agrupe ideias parecidas e acompanhe os feedbacks autorizados.</p>
       </div>
 
-      {loading ? <p>Carregando comunidade...</p> : ideas.length === 0 ? (
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 overflow-x-auto pb-1">
+        <button onClick={() => setActiveTab('sabor')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'sabor' ? 'text-yellow-600 border-b-2 border-yellow-600' : 'text-gray-500'}`}><Lightbulb size={18} /> Sabores</button>
+        <button onClick={() => setActiveTab('produto')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'produto' ? 'text-brand-dark border-b-2 border-brand-dark' : 'text-gray-500'}`}><Package size={18} /> Produtos & Embalagens</button>
+        <button onClick={() => setActiveTab('feedback')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'feedback' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><MessageSquare size={18} /> Feedbacks & Avaliações</button>
+      </div>
+
+      {loading ? <p className="text-gray-500 animate-pulse">Carregando comunidade...</p> : filteredIdeas.length === 0 ? (
         <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-xl shadow-sm">
           <MessageSquare size={48} className="mx-auto text-gray-400 mb-4" />
-          <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200">Nenhuma ideia ainda</h2>
+          <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200">Nenhum registro nesta categoria.</h2>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {ideas.map(idea => (
-            <Card key={idea.id} className="flex flex-col relative pt-8">
-              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-brand to-brand-dark rounded-t-xl" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredIdeas.map(idea => (
+            <Card key={idea.id} className="flex flex-col relative pt-8 border-t-0 shadow-md">
+              <div className={`absolute top-0 left-0 w-full h-2 rounded-t-xl ${activeTab === 'sabor' ? 'bg-yellow-400' : activeTab === 'produto' ? 'bg-brand' : 'bg-blue-500'}`} />
               
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  {getIcon(idea.type)}
-                  <span className="font-bold uppercase text-xs text-gray-500 tracking-wider">{idea.type}</span>
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-2 text-sm text-gray-500 font-bold bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-full">
+                  {idea.name || 'Anônimo'}
                 </div>
-                <div className="flex flex-col items-center bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-lg border dark:border-gray-700">
-                  <span className="text-lg font-black text-brand-dark">{idea.upvotes || 1}</span>
-                  <span className="text-[10px] text-gray-500 uppercase">Votos</span>
-                </div>
+                
+                {activeTab !== 'feedback' ? (
+                  <div className="flex flex-col items-center bg-gray-100 dark:bg-gray-800 px-3 py-1 rounded-lg border dark:border-gray-700">
+                    <span className="text-lg font-black text-brand-dark">{idea.upvotes || 1}</span>
+                    <span className="text-[10px] text-gray-500 uppercase">Votos</span>
+                  </div>
+                ) : (
+                  idea.canPublish && <span className="bg-green-100 text-green-700 text-[10px] px-2 py-1 rounded font-bold uppercase flex items-center gap-1"><Star size={12}/> Autorizado</span>
+                )}
               </div>
 
-              <p className="text-gray-800 dark:text-gray-200 text-lg italic mb-4 flex-1">"{idea.text}"</p>
+              {activeTab === 'feedback' ? (
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl mb-4 flex-1 border border-blue-100 dark:border-blue-800/50">
+                  <Quote size={20} className="text-blue-300 dark:text-blue-700 mb-2"/>
+                  <p className="text-gray-800 dark:text-gray-200 font-medium italic">"{idea.text}"</p>
+                </div>
+              ) : (
+                <p className="text-gray-800 dark:text-white text-lg font-bold mb-4 flex-1">"{idea.text}"</p>
+              )}
               
-              <div className="text-sm text-gray-500 border-t pt-3 flex justify-between items-center">
-                <span>Por: <strong>{idea.name || 'Anônimo'}</strong></span>
-                {idea.canPublish && <span className="text-[10px] bg-blue-100 text-blue-600 px-2 py-1 rounded">Pode Publicar</span>}
-              </div>
-
-              <div className="flex gap-2 mt-4">
-                <button onClick={() => upvoteIdea(idea.id)} className="flex-1 flex items-center justify-center gap-2 bg-brand/20 hover:bg-brand/30 text-brand-dark font-bold py-2 rounded-lg transition">
-                  <ArrowUpCircle size={18} /> +1 Voto (Merge)
-                </button>
-                <button onClick={() => deleteIdea(idea.id)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition">
-                  <Trash2 size={18} />
+              <div className="flex gap-2 mt-auto border-t border-gray-100 dark:border-gray-800 pt-4">
+                {activeTab !== 'feedback' && (
+                  <>
+                    <button onClick={() => upvoteIdea(idea.id)} className="flex-1 flex items-center justify-center gap-1 bg-brand/20 hover:bg-brand/30 text-brand-dark font-bold py-2 rounded-lg transition text-sm">
+                      <ArrowUpCircle size={16} /> +1 Voto
+                    </button>
+                    <button onClick={() => openMergeModal(idea)} className="p-2 bg-gray-100 dark:bg-gray-800 text-gray-600 hover:text-brand-dark rounded-lg transition" title="Juntar com ideia similar">
+                      <Merge size={18} />
+                    </button>
+                  </>
+                )}
+                <button onClick={() => deleteIdea(idea.id)} className={`p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition ${activeTab === 'feedback' ? 'w-full flex justify-center items-center gap-2' : ''}`}>
+                  <Trash2 size={18} /> {activeTab === 'feedback' ? 'Excluir Feedback' : ''}
                 </button>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      {/* MODAL DE MESCLAR IDEIAS */}
+      <Modal isOpen={isMergeModalOpen} onClose={() => setIsMergeModalOpen(false)} title="Agrupar Ideias">
+        <form onSubmit={handleMergeSubmit} className="flex flex-col gap-4">
+          <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+            <p className="text-sm font-bold text-gray-500 mb-1">A ideia que será absorvida (apagada):</p>
+            <p className="text-gray-900 dark:text-white font-medium italic">"{sourceIdea?.text}"</p>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Escolha a ideia principal (que vai receber o voto e continuar viva):</label>
+            <select required className="p-3 border rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-white outline-none" value={targetIdeaId} onChange={e => setTargetIdeaId(e.target.value)}>
+              <option value="">Selecione a ideia equivalente...</option>
+              {filteredIdeas.filter(i => i.id !== sourceIdea?.id).map(i => (
+                <option key={i.id} value={i.id}>"{i.text.substring(0, 50)}..."</option>
+              ))}
+            </select>
+          </div>
+
+          <Button type="submit" className="mt-4 bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white">
+            <Merge size={18} className="mr-2"/> Transferir Voto e Apagar
+          </Button>
+        </form>
+      </Modal>
     </div>
   );
 };
