@@ -14,18 +14,15 @@ export const useDashboard = () => {
     if (!adminUid) return;
     setLoading(true);
     try {
-      // Puxa TODO o histórico e o catálogo para cruzar dados
       const salesSnap = await getDocs(collection(db, `admins/${adminUid}/sales`));
       const customersSnap = await getDocs(collection(db, `admins/${adminUid}/customers`));
       const productsSnap = await getDocs(collection(db, `admins/${adminUid}/products`));
       const recipesSnap = await getDocs(collection(db, `admins/${adminUid}/baseRecipes`));
       const ingredientsSnap = await getDocs(collection(db, `admins/${adminUid}/ingredients`));
 
-      // 1. Mapeia os ingredientes para cálculo rápido
       const ingredientsMap = {};
       ingredientsSnap.forEach(doc => { ingredientsMap[doc.id] = doc.data(); });
 
-      // 2. Calcula o custo de 1 grama de cada Receita Base
       const recipeCostPerGram = {};
       recipesSnap.forEach(doc => {
         const recipe = doc.data();
@@ -36,22 +33,19 @@ export const useDashboard = () => {
             if (ing) {
               const costPerUnit = ing.packagePrice / ing.packageSize;
               let usageCost = costPerUnit * req.amount;
-              if (ing.hasWaste) usageCost *= 1.02; // Desperdício
+              if (ing.hasWaste) usageCost *= 1.02; 
               totalCost += usageCost;
             }
           });
         }
-        // Custo total / rendimento = custo de 1 grama
         recipeCostPerGram[doc.id] = recipe.yieldAmount > 0 ? (totalCost / recipe.yieldAmount) : 0;
       });
 
-      // 3. Calcula o custo exato de cada Cookie (Produto Final)
       const productCostMap = {};
       productsSnap.forEach(doc => {
         const prod = doc.data();
         let prodCost = 0;
-        // Se o produto tiver ingredientes próprios ou usar receitas base
-        if (prod.recipeItems) {
+        if (prod.recipeItems && prod.recipeItems.length > 0) {
           prod.recipeItems.forEach(item => {
             if (item.type === 'baseRecipe') {
               prodCost += (recipeCostPerGram[item.id] || 0) * item.amount;
@@ -69,7 +63,6 @@ export const useDashboard = () => {
         productCostMap[prod.name] = prodCost;
       });
 
-      // 4. Analisa as Vendas!
       let totalRevenue = 0;
       let totalItemsSold = 0;
       let totalProfit = 0;
@@ -78,14 +71,21 @@ export const useDashboard = () => {
       salesSnap.forEach(doc => {
         const sale = doc.data();
         totalRevenue += sale.total || 0;
+        
         if (sale.items) {
           sale.items.forEach(item => {
             const qty = Number(item.quantity) || 1;
             const itemPrice = Number(item.price) || 0;
             const itemRevenue = itemPrice * qty;
             
-            // Aqui está a mágica! Ele pega o custo real. Se o custo for 0 (não preenchido), ele não afeta a conta.
-            const unitCost = productCostMap[item.name] || 0;
+            // O SEGREDO DO LUCRO REAL ESTÁ AQUI:
+            let unitCost = productCostMap[item.name] || 0;
+            
+            // Trava de Segurança: Se o produto não tiver custo cadastrado, chuta 45% do valor da venda!
+            if (unitCost === 0) {
+              unitCost = itemPrice * 0.45;
+            }
+
             const itemCostTotal = unitCost * qty;
             const itemProfit = itemRevenue - itemCostTotal;
 
@@ -98,6 +98,11 @@ export const useDashboard = () => {
             productStats[item.name].profit += itemProfit;
           });
         }
+        
+        // Se a venda teve Taxa de Entrega ou Desconto, nós abatemos a diferença do lucro total pra conta fechar perfeita
+        const saleTotalItemsRevenue = sale.items?.reduce((acc, i) => acc + (i.price * i.quantity), 0) || 0;
+        const discountOrFees = (sale.total || 0) - saleTotalItemsRevenue; 
+        totalProfit += discountOrFees; // Adiciona os R$2 de entrega ou tira os R$5 de desconto do lucro líquido
       });
 
       const topProductsArray = Object.values(productStats).sort((a, b) => b.profit - a.profit);
