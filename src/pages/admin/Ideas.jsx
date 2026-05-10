@@ -3,6 +3,7 @@ import { Lightbulb, MessageSquare, Package, ArrowUpCircle, Trash2, Merge, Star, 
 import { useIdeas } from '../../hooks/useIdeas';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
+import { Button } from '../../components/ui/Button'; 
 
 export const Ideas = () => {
   const { ideas, loading, fetchIdeas, upvoteIdea, deleteIdea } = useIdeas();
