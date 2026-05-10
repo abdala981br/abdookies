@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie } from 'lucide-react';
+import { Users, UserPlus, GitMerge, Trash2, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, Award } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -56,7 +56,7 @@ export const Customers = () => {
   };
 
   const getTopCookie = (favCookies) => {
-    if (!favCookies || Object.keys(favCookies).length === 0) return 'Nenhum dado';
+    if (!favCookies || Object.keys(favCookies).length === 0) return '-';
     return Object.keys(favCookies).reduce((a, b) => favCookies[a] > favCookies[b] ? a : b);
   };
 
@@ -75,11 +75,7 @@ export const Customers = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      
-      {/* DATALIST PARA O AUTOCOMPLETE DE INDICAÇÕES */}
-      <datalist id="customerNamesList">
-        {customers.map(c => <option key={c.id} value={c.name} />)}
-      </datalist>
+      <datalist id="customerNamesList">{customers.map(c => <option key={c.id} value={c.name} />)}</datalist>
 
       <div className="flex justify-between items-center">
         <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><Users /> Clientes & Rede MLM</h1></div>
@@ -87,8 +83,8 @@ export const Customers = () => {
       </div>
 
       <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 overflow-x-auto pb-1">
-        <button onClick={() => setActiveTab('list')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'list' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Users size={18} /> Lista Completa</button>
-        <button onClick={() => setActiveTab('tree')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'tree' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Network size={18} /> Diagrama de Rede</button>
+        <button onClick={() => setActiveTab('list')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'list' ? 'text-brand-dark border-b-2 border-brand' : 'text-gray-500'}`}><Users size={18} className="inline mr-2"/> Lista Completa</button>
+        <button onClick={() => setActiveTab('tree')} className={`px-4 py-2 font-bold flex items-center gap-2 whitespace-nowrap ${activeTab === 'tree' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}><Network size={18} className="inline mr-2"/> Diagrama de Rede</button>
       </div>
 
       {loading ? <p className="text-gray-500 animate-pulse">Carregando carteira de clientes...</p> : activeTab === 'list' ? (
@@ -102,43 +98,50 @@ export const Customers = () => {
             <button onClick={() => setSortType('referrals_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'referrals_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><Activity size={16}/> + Indicações</button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sortedCustomers.map(c => {
-              const refs = getReferralsCount(c.name);
-              const topCookie = getTopCookie(c.favoriteCookies);
-
-              return (
-                <Card key={c.id} className="flex flex-col relative overflow-hidden">
-                  {refs > 0 && <div className="absolute top-0 right-0 bg-brand text-brand-dark text-xs font-bold px-3 py-1 rounded-bl-lg flex items-center gap-1"><Award size={12} /> {refs} Indicações</div>}
-                  
-                  <div className="mb-4 pt-2">
-                    <h3 className="font-bold text-lg text-gray-800 dark:text-white">{c.name || 'Anônimo'}</h3>
-                    {c.referredBy && <p className="text-xs text-blue-500 mt-1 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded inline-block">Indicado por: {c.referredBy}</p>}
-                  </div>
-
-                  <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border border-gray-100 dark:border-gray-700 mb-4 flex flex-col gap-2">
-                    <div className="flex justify-between items-center text-sm">
-                      <span className="text-gray-500 font-bold flex items-center gap-1"><ShoppingCart size={14}/> Compras</span>
-                      <span className="font-black text-gray-800 dark:text-white">{c.purchases || 0}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-sm">
-                      <span className="text-gray-500 font-bold flex items-center gap-1"><DollarSign size={14}/> Gasto Total (LTV)</span>
-                      <span className="font-black text-green-600 dark:text-green-500">R$ {(c.totalSpent || 0).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs mt-1 border-t border-gray-200 dark:border-gray-700 pt-2">
-                      <span className="text-gray-400 font-bold flex items-center gap-1"><Cookie size={12}/> Favorito:</span>
-                      <span className="text-brand-dark font-bold truncate max-w-[120px]" title={topCookie}>{topCookie}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end mt-auto pt-2 border-t border-gray-100 dark:border-gray-700 gap-2">
-                    <button onClick={() => handleOpenModal(c)} className="p-2 text-blue-500 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100"><GitMerge size={18} /></button>
-                    <button onClick={() => { if(window.confirm("Excluir cliente? Perderá o LTV e histórico.")) deleteCustomer(c.id); }} className="p-2 text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg hover:bg-red-100"><Trash2 size={18} /></button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+          <Card className="p-0 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">
+                    <th className="p-4 font-bold">Cliente</th>
+                    <th className="p-4 font-bold">Contato / Indicação</th>
+                    <th className="p-4 font-bold">Compras</th>
+                    <th className="p-4 font-bold">LTV (R$)</th>
+                    <th className="p-4 font-bold">Indicações</th>
+                    <th className="p-4 font-bold">Cookie Favorito</th>
+                    <th className="p-4 font-bold text-center">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {sortedCustomers.map(c => {
+                    const refs = getReferralsCount(c.name);
+                    const topCookie = getTopCookie(c.favoriteCookies);
+                    return (
+                      <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                        <td className="p-4 font-bold text-gray-800 dark:text-white">{c.name || 'Anônimo'}</td>
+                        <td className="p-4 text-xs text-gray-600 dark:text-gray-400">
+                          {c.phone ? <span className="block mb-1">{c.phone}</span> : null}
+                          {c.referredBy ? <span className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 px-2 py-0.5 rounded">Ind. de {c.referredBy}</span> : null}
+                        </td>
+                        <td className="p-4 font-black">{c.purchases || 0}</td>
+                        <td className="p-4 font-bold text-green-600 dark:text-green-500">R$ {(c.totalSpent || 0).toFixed(2)}</td>
+                        <td className="p-4">
+                          {refs > 0 ? <span className="bg-brand/20 text-brand-dark px-2 py-1 rounded font-bold text-xs flex items-center w-max gap-1"><Award size={12}/> {refs}</span> : <span className="text-gray-400">-</span>}
+                        </td>
+                        <td className="p-4 text-sm font-bold text-gray-600 dark:text-gray-300">{topCookie}</td>
+                        <td className="p-4">
+                          <div className="flex gap-2 justify-center">
+                            <button onClick={() => handleOpenModal(c)} className="p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded text-blue-500 hover:bg-blue-100" title="Editar / Fazer Merge"><GitMerge size={16}/></button>
+                            <button onClick={() => { if(window.confirm("Excluir cliente? Perderá o histórico.")) deleteCustomer(c.id); }} className="p-1.5 bg-red-50 dark:bg-red-900/20 rounded text-red-500 hover:bg-red-100"><Trash2 size={16}/></button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
       ) : (
         <Card className="p-8 overflow-x-auto">
@@ -158,12 +161,10 @@ export const Customers = () => {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Editar Cliente / Corrigir Indicação">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome Completo" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-          
           <div className="flex flex-col gap-1">
             <Input label="Quem Indicou? (Completar automático)" list="customerNamesList" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} />
-            <p className="text-[10px] text-gray-500 italic mt-1">Ao começar a digitar, clique no nome que aparecer na lista para garantir que a indicação seja contada para a pessoa certa.</p>
+            <p className="text-[10px] text-gray-500 italic mt-1">Dica: Ao digitar as primeiras letras, clique no nome da lista para vincular corretamente o brinde!</p>
           </div>
-
           <Button type="submit" className="mt-4">Salvar Alterações</Button>
         </form>
       </Modal>
