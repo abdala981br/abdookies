@@ -3,12 +3,13 @@ import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, Check, Edit2, C
 import { collection, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useDashboard } from '../../hooks/useDashboard';
-import { useOperations } from '../../hooks/useOperations'; // NOVO: Para puxar os post-its!
+import { useOperations } from '../../hooks/useOperations'; 
 import { Card } from '../../components/ui/Card';
 
 export const Dashboard = () => {
+  const [timeFilter, setTimeFilter] = useState('month'); 
   const { metrics, fetchMetrics, loading } = useDashboard();
-  const { pendingOrders, fetchPendingOrders } = useOperations(); // Lendo a fila de produção
+  const { pendingOrders, fetchPendingOrders } = useOperations(); 
   
   const [isEditingGoals, setIsEditingGoals] = useState(false);
   const [goals, setGoals] = useState(() => {
@@ -19,9 +20,9 @@ export const Dashboard = () => {
   const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => { 
-    fetchMetrics(); 
+    fetchMetrics(timeFilter); 
     fetchPendingOrders(); 
-  }, [fetchMetrics, fetchPendingOrders]);
+  }, [fetchMetrics, fetchPendingOrders, timeFilter]);
 
   const handleSaveGoals = () => {
     localStorage.setItem('abdookies_goals', JSON.stringify(goals));
@@ -35,6 +36,7 @@ export const Dashboard = () => {
   const handleFactoryReset = async () => {
     const confirm1 = window.confirm("⚠️ ATENÇÃO: Isso vai ZERAR todas as vendas, faturamento, clientes e pedidos pendentes. Deseja continuar?");
     if (!confirm1) return;
+    
     const confirm2 = window.prompt("Digite 'ZERAR' em maiúsculo para confirmar a exclusão de todo o histórico:");
     if (confirm2 !== 'ZERAR') return alert("Operação cancelada.");
 
@@ -61,10 +63,14 @@ export const Dashboard = () => {
         await updateDoc(d.ref, { stock: 0, nextBatchDate: '' });
       }
 
-      alert("✅ Limpeza Concluída!");
+      alert("✅ Limpeza Concluída! O sistema está pronto para produção real.");
       window.location.reload(); 
-    } catch (error) { alert("Erro ao limpar dados."); } 
-    finally { setIsResetting(false); }
+    } catch (error) {
+      console.error(error);
+      alert("Erro ao limpar dados.");
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   // MATEMÁTICA DOS POST-ITS (Puxa os Pinados e os de até 48h)
@@ -90,13 +96,24 @@ export const Dashboard = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2">
-          <LayoutDashboard /> Visão Geral (BI)
-        </h1>
-        <p className="text-sm text-gray-500">Acompanhe métricas avançadas e suas urgências.</p>
+      
+      {/* CABEÇALHO COM FILTROS DE TEMPO */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2">
+            <LayoutDashboard /> Visão Geral (BI)
+          </h1>
+          <p className="text-sm text-gray-500">Acompanhe métricas avançadas e suas urgências.</p>
+        </div>
+
+        <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 shadow-sm border border-gray-200 dark:border-gray-700">
+          <button onClick={() => setTimeFilter('7days')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === '7days' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>7 Dias</button>
+          <button onClick={() => setTimeFilter('month')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === 'month' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>Este Mês</button>
+          <button onClick={() => setTimeFilter('all')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === 'all' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>Tudo</button>
+        </div>
       </div>
 
+      {/* MÉTRICAS PRINCIPAIS BI */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="flex flex-col justify-between p-5 border-t-4 border-green-500">
           <div className="flex items-center gap-3 mb-2">
@@ -168,29 +185,37 @@ export const Dashboard = () => {
              <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-bold text-gray-800 dark:text-white">Metas & Ritmo</h3>
               {isEditingGoals ? (
-                <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-2 py-1 rounded"><Check size={16} /></button>
+                <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600">
+                  <Check size={16} /> Salvar
+                </button>
               ) : (
-                <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand"><Edit2 size={16} /></button>
+                <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand">
+                  <Edit2 size={16} /> Editar Metas
+                </button>
               )}
             </div>
             
             <div className="mb-6">
                <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200">
-                 <span>Diária {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span>
+                 <span>Diária {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-20 px-1 font-normal text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none focus:border-brand" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span>
                  <span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span>
                </div>
-               <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-brand rounded-full transition-all" style={{width:`${salesPercentDaily}%`}}></div></div>
+               <div className="w-full h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                  <div className="h-full bg-brand transition-all duration-500" style={{ width: `${salesPercentDaily}%` }}></div>
+               </div>
             </div>
 
             <div className="mb-6">
                <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200">
-                 <span>Semanal {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span>
+                 <span>Semanal {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-20 px-1 font-normal text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none focus:border-brand" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span>
                  <span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span>
                </div>
-               <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-blue-500 rounded-full transition-all" style={{width:`${salesPercentWeekly}%`}}></div></div>
+               <div className="w-full h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                  <div className="h-full bg-blue-500 transition-all duration-500" style={{ width: `${salesPercentWeekly}%` }}></div>
+               </div>
             </div>
 
-            <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
+            <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50 mt-8">
               <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês</p>
               <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
               <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo atual se mantiver.</p>
@@ -211,7 +236,8 @@ export const Dashboard = () => {
               {urgentOrders.length === 0 ? <p className="text-sm font-bold text-yellow-700/50 text-center py-10">Tudo sob controle! Nenhum pedido urgente.</p> : 
                 urgentOrders.map(order => {
                   const needsBefore = order.customerInfo?.needsBefore || order.customerInfo?.notes?.includes('[🚨 PRECISA ANTES DO PRAZO]');
-                  
+                  const rawDate = order.customerInfo?.date || order.date;
+                  const formattedDate = rawDate ? rawDate.split('-').reverse().join('/') : '';
                   return (
                     <div key={order.id} className="bg-yellow-100/50 dark:bg-yellow-800/20 p-3 rounded-lg border border-yellow-300 dark:border-yellow-600/30 shadow-sm relative">
                       {order.isPinned && <Pin size={12} className="absolute -top-1 -right-1 text-red-500 rotate-12" fill="currentColor"/>}
@@ -222,7 +248,7 @@ export const Dashboard = () => {
                       </div>
                       
                       <div className="flex items-center gap-1 text-xs font-bold text-yellow-800 dark:text-yellow-500 mb-2">
-                        <Clock size={12} /> Para: {order.customerInfo?.date || order.date}
+                        <Clock size={12} /> Para: {formattedDate}
                       </div>
 
                       <div className="pl-2 border-l-2 border-yellow-300 dark:border-yellow-700/50">
