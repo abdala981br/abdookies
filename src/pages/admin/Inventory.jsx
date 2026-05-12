@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, CalendarOff, ShoppingCart, Check, X, AlertTriangle } from 'lucide-react';
+import { PackageSearch, Plus, Edit, Trash2, Beaker, Apple, Calculator, CalendarClock, ShoppingCart, Check, X, AlertTriangle } from 'lucide-react';
 import { useInventory } from '../../hooks/useInventory';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useOperations } from '../../hooks/useOperations'; 
@@ -9,9 +9,9 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
 export const Inventory = () => {
-  const { ingredients, baseRecipes, blockedDates, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch, toggleBlockedDate } = useInventory();
+  const { ingredients, baseRecipes, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch } = useInventory();
   const { products, fetchProducts, batchUpdateStock } = useCatalog();
-  const { pendingOrders, fetchPendingOrders } = useOperations(); // NOVO: Para cruzar com a fila!
+  const { pendingOrders, fetchPendingOrders } = useOperations(); 
   
   const [activeTab, setActiveTab] = useState('ingredients');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -46,6 +46,24 @@ export const Inventory = () => {
     setRecipeForm({ ...recipeForm, ingredients: [...recipeForm.ingredients, { ingredientId, amount: 0 }] });
   };
   const updateRecipeIngredientAmount = (id, amount) => setRecipeForm({ ...recipeForm, ingredients: recipeForm.ingredients.map(i => i.ingredientId === id ? { ...i, amount: Number(amount) } : i) });
+
+  // AUTOPREENCHER ALLOCATIONS BASEADO NA MASSA ESCOLHIDA
+  const handleRecipeChange = (e) => {
+    const selectedId = e.target.value;
+    setCalcRecipeId(selectedId);
+    
+    // Procura no catálogo todos os cookies que têm ESSA MASSA na ficha técnica!
+    const suggestedCookies = products.filter(p => p.recipeItems?.find(ri => ri.id === selectedId));
+    
+    // Adiciona eles automaticamente na balança com o peso padrão
+    const newAllocations = suggestedCookies.map(cookie => ({
+      productId: cookie.id,
+      weight: cookie.weight || 80, // O Peso que a gente acabou de criar no Catálogo
+      qty: 0
+    }));
+    
+    setAllocations(newAllocations);
+  };
 
   const selectedRecipe = baseRecipes.find(r => r.id === calcRecipeId);
   const totalDoughAvailable = selectedRecipe ? selectedRecipe.yieldAmount * calcMultiplier : 0;
@@ -93,27 +111,21 @@ export const Inventory = () => {
     });
 
     const success = await batchUpdateStock(updates);
-    if (success) { alert("Fornada Injetada! Estoque de Insumos Atualizado!"); setAllocations([]); setCalcRecipeId(''); setIsCalcOpen(false); }
+    if (success) { alert("Fornada Injetada! Estoque Atualizado!"); setAllocations([]); setCalcRecipeId(''); setIsCalcOpen(false); }
   };
 
-  // MATEMÁTICA DE LISTA DE COMPRAS GERAL DA COZINHA (Baseado nos cookies pendentes do PDV)
   const getIngredientDemand = () => {
-    const demandMap = {}; // { 'idIngrediente': qtdGramaQueFalta }
-    
-    // 1. Acha todos os cookies pendentes e junta
+    const demandMap = {}; 
     pendingOrders.forEach(order => {
       if (order.items) {
         order.items.forEach(item => {
           const product = products.find(p => p.name === item.name);
           if (product && product.recipeItems) {
-            
-            // 2. Olha a ficha técnica de cada cookie pendente
             product.recipeItems.forEach(ri => {
               if (ri.type === 'ingredient') {
                 if(!demandMap[ri.id]) demandMap[ri.id] = 0;
                 demandMap[ri.id] += ri.amount * item.quantity;
               } else if (ri.type === 'baseRecipe') {
-                // Se é uma receita base, destrincha ela nos ingredientes
                 const baseRec = baseRecipes.find(b => b.id === ri.id);
                 if (baseRec && baseRec.ingredients) {
                   const massMultiplier = ri.amount / baseRec.yieldAmount; 
@@ -124,7 +136,6 @@ export const Inventory = () => {
                 }
               }
             });
-
           }
         });
       }
@@ -138,7 +149,7 @@ export const Inventory = () => {
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-center">
         <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><PackageSearch /> Estoque & PCP</h1></div>
-        <Button onClick={() => setIsCalcOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white"><Calculator size={20} className="mr-2 hidden sm:block"/> Preparar Vitrine</Button>
+        <Button onClick={() => setIsCalcOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white"><Calculator size={20} className="mr-2 hidden sm:block"/> Lançar Produção</Button>
       </div>
 
       <div className="flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
@@ -153,7 +164,6 @@ export const Inventory = () => {
         {loading ? <p className="text-gray-500 animate-pulse">Carregando...</p> : (
           <div className="flex flex-col gap-4">
             
-            {/* ABA 1: LISTA INTELIGENTE DE INSUMOS */}
             {activeTab === 'ingredients' && (
               <Card className="p-0 overflow-hidden">
                 <div className="overflow-x-auto">
@@ -206,7 +216,6 @@ export const Inventory = () => {
               </Card>
             )}
 
-            {/* ABA 2: RECEITAS MÃES */}
             {activeTab === 'recipes' && (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {baseRecipes.map(rec => {
@@ -226,12 +235,11 @@ export const Inventory = () => {
         )}
       </div>
 
-      {/* CALCULADORA (Permanece Intocada) */}
       {isCalcOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4 transition-all">
           <div className="bg-white dark:bg-gray-900 w-full max-w-2xl h-full md:rounded-2xl shadow-2xl flex flex-col animate-in slide-in-from-right">
             <div className="p-4 flex justify-between items-center border-b dark:border-gray-800 bg-orange-50 dark:bg-orange-900/10 md:rounded-t-2xl shrink-0">
-              <h2 className="text-lg font-black text-orange-600 flex items-center gap-2"><Calculator /> Preparar Vitrine (PCP)</h2>
+              <h2 className="text-lg font-black text-orange-600 flex items-center gap-2"><Calculator /> Lançar Produção</h2>
               <button onClick={() => setIsCalcOpen(false)} className="p-2 bg-white dark:bg-gray-800 rounded-full hover:bg-gray-100"><X size={20}/></button>
             </div>
 
@@ -239,7 +247,7 @@ export const Inventory = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
                 <div className="flex flex-col gap-1 md:col-span-2">
                   <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Qual Massa Base vai bater?</label>
-                  <select className="p-3 border rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-white outline-none" value={calcRecipeId} onChange={e => setCalcRecipeId(e.target.value)}>
+                  <select className="p-3 border rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-white outline-none" value={calcRecipeId} onChange={handleRecipeChange}>
                     <option value="">Selecione uma receita...</option>
                     {baseRecipes.map(r => <option key={r.id} value={r.id}>{r.name} (Rende {r.yieldAmount}g)</option>)}
                   </select>
@@ -266,6 +274,8 @@ export const Inventory = () => {
                     <h3 className="font-bold text-gray-800 dark:text-white">Para quais produtos a massa vai?</h3>
                     <Button onClick={addAllocation} className="bg-blue-600 hover:bg-blue-700 py-1 text-sm"><Plus size={16}/> Add Cookie</Button>
                   </div>
+                  <p className="text-xs text-gray-500 italic mb-4">Os cookies da lista abaixo são os que usam esta massa em suas receitas.</p>
+                  
                   {allocations.map((alloc, i) => (
                     <div key={i} className="flex flex-col md:flex-row gap-2 mb-3 bg-gray-50 dark:bg-gray-800/50 p-2 rounded-lg items-center border dark:border-gray-700">
                       <select className="flex-1 w-full p-2 border rounded bg-white dark:bg-gray-900 text-sm text-gray-800 dark:text-white" value={alloc.productId} onChange={e => updateAllocation(i, 'productId', e.target.value)}>
@@ -305,7 +315,7 @@ export const Inventory = () => {
                 <p className="text-[10px] text-gray-400 mt-1 italic">Essa data vai travar o calendário do cliente na loja online caso zere a Pronta Entrega!</p>
               </div>
               <Button onClick={handleLaunchBatch} className={`w-full h-14 text-lg font-black shadow-lg ${!canProduce ? 'bg-gray-500 text-gray-300' : 'bg-brand text-yellow-950 hover:bg-brand-dark hover:text-white border-none'}`} disabled={!selectedRecipe || leftoverDough < 0 || allocations.length === 0 || !canProduce}>
-                {canProduce ? '🚀 INJETAR NA VITRINE' : '⚠️ ESTOQUE INSUFICIENTE'}
+                {canProduce ? '🚀 LANÇAR NA VITRINE' : '⚠️ ESTOQUE INSUFICIENTE'}
               </Button>
             </div>
             
@@ -313,7 +323,6 @@ export const Inventory = () => {
         </div>
       )}
 
-      {/* MODAL INSUMO E RECEITA */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={activeTab === 'ingredients' ? 'Ingrediente' : 'Receita Base'}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {activeTab === 'ingredients' ? (
