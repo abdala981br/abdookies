@@ -10,8 +10,7 @@ export const useDashboard = () => {
 
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
-  // AGORA ELE RECEBE O FILTRO DE TEMPO!
-  const fetchMetrics = useCallback(async (timeFilter = 'all') => {
+  const fetchMetrics = useCallback(async (timeFilter = 'month') => {
     if (!adminUid) return;
     setLoading(true);
     try {
@@ -73,7 +72,6 @@ export const useDashboard = () => {
         const sale = doc.data();
         const saleDate = new Date(sale.date || sale.createdAt);
 
-        // LÓGICA DO FILTRO DE TEMPO
         let include = true;
         if (timeFilter === '7days') {
           const diffTime = Math.abs(now - saleDate);
