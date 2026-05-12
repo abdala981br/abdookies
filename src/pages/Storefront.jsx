@@ -237,7 +237,7 @@ export const Storefront = () => {
                 <Instagram size={18} /> @{INSTAGRAM_HANDLE}
               </a>
               <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
-                <Mail size={18} /> contato@abdookies.com
+                <Mail size={18} /> o.abdookie@gmail.com
               </a>
             </div>
             <div className="flex flex-col gap-3">
