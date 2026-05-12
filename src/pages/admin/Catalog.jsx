@@ -17,15 +17,17 @@ export const Catalog = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({ name: '', description: '', price: '', type: 'individual', visible: true, recipeItems: [] });
+  
+  // ADICIONAMOS O CAMPO "WEIGHT" AQUI!
+  const [formData, setFormData] = useState({ name: '', description: '', price: '', weight: '', type: 'individual', visible: true, recipeItems: [] });
 
   const [periodForm, setPeriodForm] = useState({ startDate: '', endDate: '', reason: '' });
 
   useEffect(() => { fetchProducts(); fetchInventory(); fetchPendingOrders(); }, [fetchProducts, fetchInventory, fetchPendingOrders]);
 
   const handleOpenModal = (product = null) => {
-    if (product) { setFormData({ ...product, recipeItems: product.recipeItems || [] }); setEditingId(product.id); } 
-    else { setFormData({ name: '', description: '', price: '', type: 'individual', visible: true, recipeItems: [] }); setEditingId(null); }
+    if (product) { setFormData({ ...product, weight: product.weight || '', recipeItems: product.recipeItems || [] }); setEditingId(product.id); } 
+    else { setFormData({ name: '', description: '', price: '', weight: '', type: 'individual', visible: true, recipeItems: [] }); setEditingId(null); }
     setIsModalOpen(true);
   };
 
@@ -34,7 +36,7 @@ export const Catalog = () => {
     setIsSubmitting(true);
     try {
       const priceString = String(formData.price).replace(',', '.');
-      const dataToSave = { ...formData, price: Number(priceString) };
+      const dataToSave = { ...formData, price: Number(priceString), weight: Number(formData.weight) || 0 };
       if (editingId) await updateProduct(editingId, dataToSave);
       else await addProduct(dataToSave);
       setIsModalOpen(false);
@@ -42,7 +44,6 @@ export const Catalog = () => {
     finally { setIsSubmitting(false); }
   };
 
-  // A FUNÇÃO QUE FALTAVA ESTÁ AQUI!!!
   const addRecipeItem = (e) => {
     const value = e.target.value;
     if (!value) return;
@@ -52,12 +53,8 @@ export const Catalog = () => {
   };
 
   const handleAddPeriod = () => {
-    if(!periodForm.startDate || !periodForm.reason) return alert("Preencha o motivo e pelo menos a data inicial.");
-    addBlockedPeriod({
-      startDate: periodForm.startDate,
-      endDate: periodForm.endDate || periodForm.startDate, 
-      reason: periodForm.reason
-    });
+    if(!periodForm.startDate || !periodForm.reason) return alert("Preencha o motivo e a data inicial.");
+    addBlockedPeriod({ startDate: periodForm.startDate, endDate: periodForm.endDate || periodForm.startDate, reason: periodForm.reason });
     setPeriodForm({ startDate: '', endDate: '', reason: '' });
   };
 
@@ -89,7 +86,7 @@ export const Catalog = () => {
               {products.map(product => {
                 const reserved = getReservedCount(product.name);
                 const totalStock = product.stock || 0;
-                const available = totalStock - reserved;
+                const available = Math.max(0, totalStock - reserved);
 
                 return (
                   <Card key={product.id} className={`flex flex-col transition-all ${!product.visible && 'opacity-50 grayscale'} overflow-hidden p-0`}>
@@ -132,10 +129,7 @@ export const Catalog = () => {
           {activeTab === 'calendar' && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-1 flex flex-col gap-4 h-max">
-                <div>
-                  <h2 className="text-lg font-bold flex items-center gap-2 mb-1"><CalendarOff className="text-red-500"/> Adicionar Bloqueio</h2>
-                  <p className="text-xs text-gray-500 mb-4">Crie um aviso que bloqueará a loja na data específica.</p>
-                </div>
+                <div><h2 className="text-lg font-bold flex items-center gap-2 mb-1"><CalendarOff className="text-red-500"/> Adicionar Bloqueio</h2></div>
                 <Input label="Motivo (Ex: Férias Coletivas)" value={periodForm.reason} onChange={e => setPeriodForm({...periodForm, reason: e.target.value})} />
                 <div className="flex gap-2">
                   <div className="flex-1"><Input type="date" label="A partir do dia" value={periodForm.startDate} onChange={e => setPeriodForm({...periodForm, startDate: e.target.value})} /></div>
@@ -173,13 +167,14 @@ export const Catalog = () => {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <Input required type="text" label="Preço (R$)" value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} />
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-bold">Tipo</label>
-              <select className="p-2 border rounded-lg bg-white dark:bg-gray-800" value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})}>
-                <option value="individual">Individual</option>
-                <option value="combo">Combo</option>
-              </select>
-            </div>
+            <Input required type="number" label="Peso Padrão (g)" placeholder="Ex: 80" value={formData.weight} onChange={e => setFormData({...formData, weight: e.target.value})} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-bold">Tipo</label>
+            <select className="p-2 border rounded-lg bg-white dark:bg-gray-800" value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})}>
+              <option value="individual">Individual</option>
+              <option value="combo">Combo</option>
+            </select>
           </div>
           <label className="flex items-center gap-2 mt-2 cursor-pointer border-b pb-4"><input type="checkbox" checked={formData.visible} onChange={e => setFormData({...formData, visible: e.target.checked})} className="w-5 h-5 text-brand rounded" /><span className="font-bold">Exibir na loja online</span></label>
           <div className="bg-brand/10 p-4 rounded-xl border border-brand/20">
