@@ -63,7 +63,6 @@ export const Operations = () => {
     });
     
     if (success) { 
-      // JOGA PRO NOVO CRM INTELIGENTE COM OS DADOS DO PEDIDO
       await trackCustomerPurchase(customerName, referredBy, { items: pdvCart, total: pdvTotal, date: todayStr });
       setPdvCart([]); setCustomerName(''); setReferredBy(''); setPdvNotes(''); setDiscountType('none'); setDiscountValue('');
       alert("Venda registrada e CRM atualizado!"); 
@@ -97,30 +96,26 @@ export const Operations = () => {
     setIsEditOrderModalOpen(false);
   };
 
-  // MATEMÁTICA DO ESTOQUE LIVRE
   const getReservedCount = (productName) => {
     let count = 0;
     pendingOrders.forEach(order => { if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; }); });
     return count;
   };
 
-  // ORDENAÇÃO E PINAGEM AUTOMÁTICA
   const todayStr = new Date().toISOString().split('T')[0];
   const isAutoPinned = (orderDate) => {
     if (!orderDate) return false;
     const oDate = new Date(orderDate);
     const tDate = new Date(todayStr);
     const diffDays = Math.ceil((oDate - tDate) / (1000 * 60 * 60 * 24));
-    return diffDays >= 0 && diffDays <= 2; // É pra hoje ou nos próximos 2 dias? Auto-pin!
+    return diffDays >= 0 && diffDays <= 2; 
   };
 
   let sortedOrders = [...pendingOrders].sort((a, b) => {
     const dateA = a.customerInfo?.date || a.date || '9999-12-31';
     const dateB = b.customerInfo?.date || b.date || '9999-12-31';
-    
     const pinA = a.isPinned || isAutoPinned(dateA);
     const pinB = b.isPinned || isAutoPinned(dateB);
-    
     if (pinA && !pinB) return -1;
     if (!pinA && pinB) return 1;
     return dateA.localeCompare(dateB);
@@ -237,15 +232,23 @@ export const Operations = () => {
               const refBy = order.customerInfo?.referredBy || order.referredBy || '';
               const phone = order.customerInfo?.phone || '';
               const notes = order.customerInfo?.notes || order.notes || '';
-              const date = order.customerInfo?.date || order.date;
-              const isPinned = order.isPinned || isAutoPinned(date);
+              
+              // FORMATANDO A DATA AQUI (MÁGICA DO DD/MM/AAAA)
+              const rawDate = order.customerInfo?.date || order.date;
+              const formattedDate = rawDate ? rawDate.split('-').reverse().join('/') : '';
+              
+              const isPinned = order.isPinned || isAutoPinned(rawDate);
 
               return (
               <Card key={order.id} className={`flex flex-col md:flex-row justify-between gap-4 border-l-4 ${order.source === 'online' ? 'border-brand' : 'border-blue-500'} relative ${isPinned ? 'ring-2 ring-yellow-400 bg-yellow-50/30 dark:bg-yellow-900/10' : ''}`}>
                 
                 <div className="absolute top-2 right-2 flex items-center gap-2">
                   <button onClick={() => togglePinOrder(order)} className={`p-1 ${isPinned ? 'text-yellow-500' : 'text-gray-300 hover:text-yellow-500'}`} title="Destacar"><Pin size={16} fill={isPinned ? 'currentColor' : 'none'}/></button>
-                  <button onClick={() => { setEditingOrder({ ...order, editName: name, editRefBy: refBy }); setIsEditOrderModalOpen(true); }} className="text-blue-400 hover:text-blue-600 p-1"><Edit size={16}/></button>
+                  <button onClick={() => {
+                    const editedOrder = { ...order, editName: name, editRefBy: refBy };
+                    setEditingOrder(editedOrder);
+                    setIsEditOrderModalOpen(true);
+                  }} className="text-blue-400 hover:text-blue-600 p-1"><Edit size={16}/></button>
                   <button onClick={() => deleteOrder(order)} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>
                 </div>
 
@@ -256,7 +259,7 @@ export const Operations = () => {
                   </div>
                   
                   <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-sm text-gray-600 dark:text-gray-400">
-                    <p className={`flex items-center gap-1 font-bold ${isPinned ? 'text-red-500' : 'text-gray-800 dark:text-gray-300'}`}><Clock size={14} /> Para: {date}</p>
+                    <p className={`flex items-center gap-1 font-bold ${isPinned ? 'text-red-500' : 'text-gray-800 dark:text-gray-300'}`}><Clock size={14} /> Para: {formattedDate}</p>
                     {phone && <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-green-600 dark:text-green-500 hover:underline"><Phone size={14}/> {phone}</a>}
                     {refBy && <p className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 w-max px-2 py-0.5 rounded mt-1">Indicação: {refBy}</p>}
                     <p className="text-xs font-bold uppercase tracking-wider mt-1">{order.source === 'online' ? '🌐 Site' : '📝 Manual'}</p>
@@ -301,7 +304,6 @@ export const Operations = () => {
         </div>
       )}
 
-      {/* MODAL DE EDIÇÃO */}
       <Modal isOpen={isEditOrderModalOpen} onClose={() => setIsEditOrderModalOpen(false)} title="Corrigir Dados do Cliente">
         <form onSubmit={handleEditOrderSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente (Correto)" list="customerNamesList" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
@@ -311,7 +313,6 @@ export const Operations = () => {
         </form>
       </Modal>
 
-      {/* MODAL ENCOMENDA MANUAL */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nova Encomenda Manual">
         <form onSubmit={handleAddManualOrder} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente" list="customerNamesList" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
