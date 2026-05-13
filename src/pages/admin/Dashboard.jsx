@@ -10,6 +10,20 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 
+// FUNÇÃO DE BLINDAGEM DE DATAS! Evita que objetos antigos quebrem o .split()
+const safeFormatDate = (dateData) => {
+  if (!dateData) return '-';
+  if (typeof dateData === 'string') {
+    return dateData.split('T')[0].split('-').reverse().join('/');
+  }
+  // Se for um Timestamp do Firebase das versões velhas
+  if (dateData.toDate) {
+    const d = dateData.toDate();
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+  return '-';
+};
+
 export const Dashboard = () => {
   const navigate = useNavigate();
   const [timeFilter, setTimeFilter] = useState('month'); 
@@ -24,10 +38,9 @@ export const Dashboard = () => {
   
   const [isResetting, setIsResetting] = useState(false);
   
-  // MODAIS ANALÍTICOS
   const [isStatementOpen, setIsStatementOpen] = useState(false);
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false); 
-  const [isItemsOpen, setIsItemsOpen] = useState(false); // NOVO: Modal de Itens!
+  const [isItemsOpen, setIsItemsOpen] = useState(false);
 
   const todayStr = new Date().toISOString().split('T')[0];
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', date: todayStr });
@@ -116,7 +129,6 @@ export const Dashboard = () => {
         </div>
       </div>
 
-      {/* MÉTRICAS PRINCIPAIS CLICÁVEIS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         
         <button onClick={() => setIsStatementOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
@@ -136,15 +148,10 @@ export const Dashboard = () => {
             <p className={`text-3xl font-black ${metrics.profit >= 0 ? 'text-gray-800 dark:text-white' : 'text-red-600 dark:text-red-400'}`}>
               {metrics.profit < 0 ? '-' : ''}R$ {Math.abs(metrics.profit).toFixed(2)}
             </p>
-            <div className="flex gap-2 mt-1">
-              <span className="text-[10px] text-red-600 font-bold bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded" title="Soma de Embalagens, Impostos, etc">
-                Despesas: - R$ {metrics.expenses?.toFixed(2) || '0.00'}
-              </span>
-            </div>
+            <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><FileText size={10}/> Ver Extrato Banco</p>
           </Card>
         </button>
 
-        {/* O CARD DE ITENS AGORA ABRE A GAVETA! */}
         <button onClick={() => setIsItemsOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
           <Card className="flex flex-col justify-between p-5 border-t-4 border-orange-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
             <div className="flex items-center gap-3 mb-2"><Cookie size={20} className="text-orange-500" /><p className="text-sm font-bold text-gray-500">Itens Vendidos</p></div>
@@ -208,7 +215,7 @@ export const Dashboard = () => {
               <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
                 <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
                 <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
-                <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo de vendas atual for mantido pelas próximas 4 semanas.</p>
+                <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo atual se mantiver.</p>
               </div>
             </Card>
           </div>
@@ -245,13 +252,13 @@ export const Dashboard = () => {
               }
             </div>
           </Card>
+
           <div className="border-t border-red-200 dark:border-red-900/30 pt-6 flex justify-center">
             <button onClick={handleFactoryReset} disabled={isResetting} className="flex items-center gap-2 text-xs font-bold text-red-500 hover:text-red-700 transition opacity-50 hover:opacity-100"><AlertOctagon size={14} /> {isResetting ? 'Limpando banco...' : 'Factory Reset (Limpar Vendas/Estoque)'}</button>
           </div>
         </div>
       </div>
 
-      {/* EXTRATO FINANCEIRO (DRE) DETALHADO */}
       <Modal isOpen={isStatementOpen} onClose={() => setIsStatementOpen(false)} title={`Extrato Financeiro (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
         <div className="flex flex-col gap-4">
           <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-xl flex justify-between items-center mb-2">
@@ -268,7 +275,7 @@ export const Dashboard = () => {
                       {t.type === 'expense' ? <ArrowDownRight size={16} className="text-red-500"/> : <ArrowUpRight size={16} className="text-green-500"/>}
                       <span className="font-bold text-gray-800 dark:text-white text-sm">{t.description}</span>
                     </div>
-                    <span className="text-[10px] text-gray-500">{t.date?.split('T')[0].split('-').reverse().join('/')}</span>
+                    <span className="text-[10px] text-gray-500">{safeFormatDate(t.date)}</span>
                     {t.type === 'sale' && t.items && (
                       <div className="pl-6 mt-1 border-l-2 border-gray-100 dark:border-gray-800">
                         {t.items.map((i, idx) => <p key={idx} className="text-[10px] text-gray-500">• {i.quantity}x {i.name}</p>)}
@@ -285,7 +292,6 @@ export const Dashboard = () => {
         </div>
       </Modal>
 
-      {/* NOVO: DETALHAMENTO DE ITENS VENDIDOS */}
       <Modal isOpen={isItemsOpen} onClose={() => setIsItemsOpen(false)} title={`Composição de Vendas (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
         <div className="flex flex-col gap-4">
           <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl flex justify-between items-center mb-2 border border-orange-200 dark:border-orange-800/50">
@@ -309,7 +315,6 @@ export const Dashboard = () => {
         </div>
       </Modal>
 
-      {/* RELATÓRIO DE FIDELIDADE (CRM) */}
       <Modal isOpen={isLoyaltyOpen} onClose={() => setIsLoyaltyOpen(false)} title={`Inteligência de Clientes (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-2 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
@@ -331,7 +336,7 @@ export const Dashboard = () => {
                   <div key={i} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex justify-between items-center shadow-sm">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2"><span className="w-5 h-5 bg-brand-light/30 text-brand-dark flex items-center justify-center rounded-full text-[10px] font-black">{i + 1}º</span><span className="font-bold text-sm text-gray-800 dark:text-white">{c.name}</span></div>
-                      <div className="pl-7 mt-1 flex gap-3 text-[10px] text-gray-500"><span>{c.purchases} Pedidos</span><span>Último: {c.lastPurchase?.split('T')[0].split('-').reverse().join('/')}</span></div>
+                      <div className="pl-7 mt-1 flex gap-3 text-[10px] text-gray-500"><span>{c.purchases} Pedidos</span><span>Último: {safeFormatDate(c.lastPurchase)}</span></div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className="font-black text-green-600 dark:text-green-500 text-sm">LTV: R$ {c.totalSpent.toFixed(2)}</span>
