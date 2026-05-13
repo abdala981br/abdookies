@@ -8,12 +8,10 @@ export class ErrorBoundary extends React.Component {
   }
 
   static getDerivedStateFromError(error) {
-    // Atualiza o state para que a próxima renderização mostre a UI alternativa.
     return { hasError: true, errorDetails: error.toString() };
   }
 
   componentDidCatch(error, errorInfo) {
-    // Você também pode registrar o erro em um serviço de relatórios de erros aqui
     console.error("Erro capturado pela Boundary:", error, errorInfo);
   }
 
