@@ -11,7 +11,6 @@ import { Modal } from '../../components/ui/Modal';
 // FUNÇÃO PARA FORMATAR A DATA NO PADRÃO BRASILEIRO
 const formatDateBR = (dateString) => {
   if (!dateString) return '';
-  // Se já vier com a barra, retorna. Se for YYYY-MM-DD, converte pra DD/MM/YYYY
   if (dateString.includes('/')) return dateString;
   const parts = dateString.split('-');
   if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
@@ -34,7 +33,9 @@ export const Operations = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [manualOrder, setManualOrder] = useState({ customerName: '', date: '', productId: '', quantity: 1, referredBy: '' });
-  const [filterDate, setFilterDate] = useState('');
+  
+  // O NOVO FILTRO DE PESQUISA INTELIGENTE
+  const [searchFilter, setSearchFilter] = useState('');
 
   const [isEditOrderModalOpen, setIsEditOrderModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
@@ -121,20 +122,28 @@ export const Operations = () => {
     return diffDays >= 0 && diffDays <= 2; 
   };
 
-  // LÓGICA DE ORDENAÇÃO: 1º Pinados, 2º AutoPinados (Urgentes), 3º Data Mais Próxima
   let sortedOrders = [...pendingOrders].sort((a, b) => {
     const dateA = a.customerInfo?.date || a.date || '9999-12-31';
     const dateB = b.customerInfo?.date || b.date || '9999-12-31';
-    
     const pinA = a.isPinned || isAutoPinned(dateA);
     const pinB = b.isPinned || isAutoPinned(dateB);
-    
     if (pinA && !pinB) return -1;
     if (!pinA && pinB) return 1;
     return dateA.localeCompare(dateB);
   });
 
-  const filteredOrders = sortedOrders.filter(order => filterDate === '' || (order.customerInfo?.date || order.date) === filterDate);
+  // A LÓGICA DO FILTRO MULTI-USO (Nome, ID ou Data)
+  const filteredOrders = sortedOrders.filter(order => {
+    if (!searchFilter) return true; // Mostra tudo se não tiver pesquisa
+    
+    const searchLower = searchFilter.toLowerCase();
+    const orderDate = order.customerInfo?.date || order.date || '';
+    const orderName = (order.customerInfo?.name || order.customerName || '').toLowerCase();
+    const orderId = order.id.slice(0,5).toLowerCase(); // Pega os 5 primeiros dígitos do ID (igual no carrinho)
+
+    return orderDate.includes(searchFilter) || orderName.includes(searchLower) || orderId.includes(searchLower);
+  });
+
   const kitchenSummary = {};
   filteredOrders.forEach(order => {
     if (order.items) order.items.forEach(item => { if(!kitchenSummary[item.name]) kitchenSummary[item.name] = 0; kitchenSummary[item.name] += item.quantity; });
@@ -229,16 +238,24 @@ export const Operations = () => {
       {activeTab === 'pending' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 flex flex-col gap-4">
+            
+            {/* A BARRA DE PESQUISA SUPER INTELIGENTE AQUI */}
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
-              <div className="flex items-center gap-2 w-full md:w-auto">
-                <Search size={20} className="text-gray-400" />
-                <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} className="p-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800" />
-                {filterDate && <button onClick={() => setFilterDate('')} className="text-xs text-red-500 font-bold ml-2">Limpar</button>}
+              <div className="flex items-center gap-2 w-full md:w-auto relative">
+                <Search size={20} className="text-gray-400 absolute left-3" />
+                <input 
+                  type="text" 
+                  placeholder="Pesquisar pedido, nome ou data..." 
+                  value={searchFilter} 
+                  onChange={e => setSearchFilter(e.target.value)} 
+                  className="pl-10 p-2 w-full md:w-72 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm" 
+                />
+                {searchFilter && <button onClick={() => setSearchFilter('')} className="text-xs text-red-500 font-bold ml-2">Limpar</button>}
               </div>
               <Button onClick={() => setIsModalOpen(true)} className="bg-blue-600 hover:bg-blue-700 w-full md:w-auto"><Plus size={16}/> Encomenda Manual</Button>
             </div>
             
-            {filteredOrders.length === 0 ? <p className="text-center py-10 text-gray-500">Nenhum pedido na data selecionada!</p> : filteredOrders.map(order => {
+            {filteredOrders.length === 0 ? <p className="text-center py-10 text-gray-500">Nenhum pedido encontrado!</p> : filteredOrders.map(order => {
               
               const needsBefore = order.customerInfo?.needsBefore || order.customerInfo?.notes?.includes('[🚨 PRECISA ANTES DO PRAZO]');
               const name = order.customerInfo?.name || order.customerName;
@@ -246,7 +263,6 @@ export const Operations = () => {
               const phone = order.customerInfo?.phone || '';
               const notes = order.customerInfo?.notes || order.notes || '';
               
-              // A MÁGICA DO FORMATO BRASILEIRO NO CARD:
               const rawDate = order.customerInfo?.date || order.date;
               const formattedDate = formatDateBR(rawDate);
               
@@ -273,6 +289,9 @@ export const Operations = () => {
                   
                   <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-sm text-gray-600 dark:text-gray-400">
                     <p className={`flex items-center gap-1 font-bold ${isPinned ? 'text-red-500' : 'text-gray-800 dark:text-gray-300'}`}><Clock size={14} /> Para: {formattedDate}</p>
+                    {/* O ID DO PEDIDO APARECE AQUI! */}
+                    <p className="bg-gray-200 dark:bg-gray-800 px-2 py-0.5 rounded font-mono text-[10px]">#{order.id.slice(0,5)}</p>
+                    
                     {phone && <a href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-green-600 dark:text-green-500 hover:underline"><Phone size={14}/> {phone}</a>}
                     {refBy && <p className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 w-max px-2 py-0.5 rounded mt-1">Indicação: {refBy}</p>}
                     <p className="text-xs font-bold uppercase tracking-wider mt-1">{order.source === 'online' ? '🌐 Site' : '📝 Manual'}</p>
@@ -317,7 +336,6 @@ export const Operations = () => {
         </div>
       )}
 
-      {/* MODAL DE EDIÇÃO DE PEDIDOS (Para consertar o Quem Indicou) */}
       <Modal isOpen={isEditOrderModalOpen} onClose={() => setIsEditOrderModalOpen(false)} title="Corrigir Dados do Cliente">
         <form onSubmit={handleEditOrderSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente (Correto)" list="customerNamesList" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
@@ -327,7 +345,6 @@ export const Operations = () => {
         </form>
       </Modal>
 
-      {/* MODAL ENCOMENDA MANUAL */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nova Encomenda Manual">
         <form onSubmit={handleAddManualOrder} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente" list="customerNamesList" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
