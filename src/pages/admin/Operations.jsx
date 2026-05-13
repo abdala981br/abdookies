@@ -8,6 +8,16 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 
+// FUNÇÃO PARA FORMATAR A DATA NO PADRÃO BRASILEIRO
+const formatDateBR = (dateString) => {
+  if (!dateString) return '';
+  // Se já vier com a barra, retorna. Se for YYYY-MM-DD, converte pra DD/MM/YYYY
+  if (dateString.includes('/')) return dateString;
+  const parts = dateString.split('-');
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return dateString;
+};
+
 export const Operations = () => {
   const { pendingOrders, fetchPendingOrders, registerSale, completeOrder, addManualOrder, deleteOrder, updateOrder, togglePinOrder } = useOperations();
   const { products, fetchProducts } = useCatalog();
@@ -111,11 +121,14 @@ export const Operations = () => {
     return diffDays >= 0 && diffDays <= 2; 
   };
 
+  // LÓGICA DE ORDENAÇÃO: 1º Pinados, 2º AutoPinados (Urgentes), 3º Data Mais Próxima
   let sortedOrders = [...pendingOrders].sort((a, b) => {
     const dateA = a.customerInfo?.date || a.date || '9999-12-31';
     const dateB = b.customerInfo?.date || b.date || '9999-12-31';
+    
     const pinA = a.isPinned || isAutoPinned(dateA);
     const pinB = b.isPinned || isAutoPinned(dateB);
+    
     if (pinA && !pinB) return -1;
     if (!pinA && pinB) return 1;
     return dateA.localeCompare(dateB);
@@ -233,9 +246,9 @@ export const Operations = () => {
               const phone = order.customerInfo?.phone || '';
               const notes = order.customerInfo?.notes || order.notes || '';
               
-              // FORMATANDO A DATA AQUI (MÁGICA DO DD/MM/AAAA)
+              // A MÁGICA DO FORMATO BRASILEIRO NO CARD:
               const rawDate = order.customerInfo?.date || order.date;
-              const formattedDate = rawDate ? rawDate.split('-').reverse().join('/') : '';
+              const formattedDate = formatDateBR(rawDate);
               
               const isPinned = order.isPinned || isAutoPinned(rawDate);
 
@@ -304,6 +317,7 @@ export const Operations = () => {
         </div>
       )}
 
+      {/* MODAL DE EDIÇÃO DE PEDIDOS (Para consertar o Quem Indicou) */}
       <Modal isOpen={isEditOrderModalOpen} onClose={() => setIsEditOrderModalOpen(false)} title="Corrigir Dados do Cliente">
         <form onSubmit={handleEditOrderSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente (Correto)" list="customerNamesList" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
@@ -313,6 +327,7 @@ export const Operations = () => {
         </form>
       </Modal>
 
+      {/* MODAL ENCOMENDA MANUAL */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nova Encomenda Manual">
         <form onSubmit={handleAddManualOrder} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente" list="customerNamesList" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
