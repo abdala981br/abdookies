@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom'; 
-import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, TrendingDown, Check, Edit2, Crown, AlertOctagon, Pin, Clock, AlertTriangle, Receipt, FileText, ArrowUpRight, ArrowDownRight, ExternalLink, Award } from 'lucide-react';
+import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, TrendingDown, Check, Edit2, Crown, AlertOctagon, Pin, Clock, AlertTriangle, Receipt, FileText, ArrowUpRight, ArrowDownRight, ExternalLink, Award, PackageSearch } from 'lucide-react';
 import { collection, getDocs, deleteDoc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useDashboard } from '../../hooks/useDashboard';
@@ -23,8 +23,11 @@ export const Dashboard = () => {
   });
   
   const [isResetting, setIsResetting] = useState(false);
+  
+  // MODAIS ANALÍTICOS
   const [isStatementOpen, setIsStatementOpen] = useState(false);
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false); 
+  const [isItemsOpen, setIsItemsOpen] = useState(false); // NOVO: Modal de Itens!
 
   const todayStr = new Date().toISOString().split('T')[0];
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', date: todayStr });
@@ -55,30 +58,26 @@ export const Dashboard = () => {
   };
 
   const handleFactoryReset = async () => {
-    if (!window.confirm("⚠️ ATENÇÃO: Isso vai ZERAR todas as vendas, clientes, pedidos pendentes, despesas E ZERAR os estoques atuais de ingredientes. Deseja continuar?")) return;
-    if (window.prompt("Digite 'BETA' para confirmar a limpeza total:") !== 'BETA') return alert("Cancelado.");
+    const confirm1 = window.confirm("⚠️ ATENÇÃO: Isso vai ZERAR todas as vendas, faturamento, clientes e pedidos pendentes. Deseja continuar?");
+    if (!confirm1) return;
+    const confirm2 = window.prompt("Digite 'BETA' em maiúsculo para confirmar a exclusão de todo o histórico:");
+    if (confirm2 !== 'BETA') return alert("Operação cancelada.");
 
     setIsResetting(true);
     const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
     try {
       const salesSnap = await getDocs(collection(db, `admins/${adminUid}/sales`));
       for (const d of salesSnap.docs) await deleteDoc(d.ref);
-      
       const customersSnap = await getDocs(collection(db, `admins/${adminUid}/customers`));
       for (const d of customersSnap.docs) await deleteDoc(d.ref);
-      
       const resSnap = await getDocs(collection(db, `admins/${adminUid}/reservations`));
       for (const d of resSnap.docs) await deleteDoc(d.ref);
-      
       const onlineSnap = await getDocs(collection(db, "online_orders"));
       for (const d of onlineSnap.docs) if (d.data().adminUid === adminUid) await deleteDoc(d.ref);
-      
       const expSnap = await getDocs(collection(db, `admins/${adminUid}/expenses`));
       for (const d of expSnap.docs) await deleteDoc(d.ref);
-      
       const prodSnap = await getDocs(collection(db, `admins/${adminUid}/products`));
       for (const d of prodSnap.docs) await updateDoc(d.ref, { stock: 0, nextBatchDate: '' });
-
       const ingSnap = await getDocs(collection(db, `admins/${adminUid}/ingredients`));
       for (const d of ingSnap.docs) await updateDoc(d.ref, { currentStock: 0 });
 
@@ -88,7 +87,6 @@ export const Dashboard = () => {
     finally { setIsResetting(false); }
   };
 
-  // A LÓGICA MESTRA DO MURAL (O QUE FALTAVA!)
   const isAutoPinned = (orderDate) => {
     if (!orderDate) return false;
     const oDate = new Date(orderDate);
@@ -98,6 +96,8 @@ export const Dashboard = () => {
   };
 
   const urgentOrders = pendingOrders.filter(o => o.isPinned || isAutoPinned(o.customerInfo?.date || o.date)).sort((a, b) => (a.customerInfo?.date || a.date || '').localeCompare(b.customerInfo?.date || b.date || ''));
+
+  if (loading) return <div className="text-center py-20 text-gray-500 animate-pulse font-bold">Calculando Inteligência de Dados...</div>;
 
   return (
     <div className="flex flex-col gap-6">
@@ -109,7 +109,6 @@ export const Dashboard = () => {
           </h1>
           <p className="text-sm text-gray-500">Acompanhe métricas avançadas e suas urgências.</p>
         </div>
-
         <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 shadow-sm border border-gray-200 dark:border-gray-700">
           <button onClick={() => setTimeFilter('7days')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === '7days' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>7 Dias</button>
           <button onClick={() => setTimeFilter('month')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === 'month' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>Este Mês</button>
@@ -117,12 +116,13 @@ export const Dashboard = () => {
         </div>
       </div>
 
+      {/* MÉTRICAS PRINCIPAIS CLICÁVEIS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         
         <button onClick={() => setIsStatementOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
           <Card className="flex flex-col justify-between p-5 border-t-4 border-green-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
             <div className="flex items-center gap-3 mb-2"><DollarSign size={20} className="text-green-600" /><p className="text-sm font-bold text-gray-500">Faturamento Bruto</p></div>
-            <p className="text-3xl font-black text-gray-800 dark:text-white">{loading ? '...' : `R$ ${metrics.revenue.toFixed(2)}`}</p>
+            <p className="text-3xl font-black text-gray-800 dark:text-white">R$ {metrics.revenue.toFixed(2)}</p>
             <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><FileText size={10}/> Ver Extrato Banco</p>
           </Card>
         </button>
@@ -134,43 +134,44 @@ export const Dashboard = () => {
               <p className="text-sm font-bold text-gray-500">Lucro Líquido Real</p>
             </div>
             <p className={`text-3xl font-black ${metrics.profit >= 0 ? 'text-gray-800 dark:text-white' : 'text-red-600 dark:text-red-400'}`}>
-              {loading ? '...' : `${metrics.profit < 0 ? '-' : ''}R$ ${Math.abs(metrics.profit).toFixed(2)}`}
+              {metrics.profit < 0 ? '-' : ''}R$ {Math.abs(metrics.profit).toFixed(2)}
             </p>
-            <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><FileText size={10}/> Ver Extrato Banco</p>
+            <div className="flex gap-2 mt-1">
+              <span className="text-[10px] text-red-600 font-bold bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded" title="Soma de Embalagens, Impostos, etc">
+                Despesas: - R$ {metrics.expenses?.toFixed(2) || '0.00'}
+              </span>
+            </div>
           </Card>
         </button>
 
-        <Card className="flex flex-col justify-between p-5 border-t-4 border-orange-500">
-          <div className="flex items-center gap-3 mb-2"><Cookie size={20} className="text-orange-500" /><p className="text-sm font-bold text-gray-500">Itens Vendidos</p></div>
-          <p className="text-3xl font-black text-gray-800 dark:text-white">{loading ? '...' : `${metrics.itemsSold} un.`}</p>
-        </Card>
+        {/* O CARD DE ITENS AGORA ABRE A GAVETA! */}
+        <button onClick={() => setIsItemsOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
+          <Card className="flex flex-col justify-between p-5 border-t-4 border-orange-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
+            <div className="flex items-center gap-3 mb-2"><Cookie size={20} className="text-orange-500" /><p className="text-sm font-bold text-gray-500">Itens Vendidos</p></div>
+            <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.itemsSold} un.</p>
+            <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><PackageSearch size={10}/> Ver Composição</p>
+          </Card>
+        </button>
 
         <button onClick={() => setIsLoyaltyOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
           <Card className="flex flex-col justify-between p-5 border-t-4 border-blue-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
             <div className="flex items-center gap-3 mb-2"><Users size={20} className="text-blue-600" /><p className="text-sm font-bold text-gray-500">Fidelidade Total</p></div>
-            <p className="text-3xl font-black text-gray-800 dark:text-white">{loading ? '...' : `${metrics.loyalCustomersPercent.toFixed(0)}%`}</p>
+            <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.loyalCustomersPercent.toFixed(0)}%</p>
             <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><ExternalLink size={10}/> Ver Ranking Clientes</p>
           </Card>
         </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
         <div className="lg:col-span-2 flex flex-col gap-6">
           <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-100 dark:border-red-900/30">
-            <h3 className="text-lg font-bold text-red-800 dark:text-red-400 flex items-center gap-2 mb-4">
-              <Receipt size={20} /> Lançar Despesa Extra
-            </h3>
-            <p className="text-xs text-red-600/70 dark:text-red-400/70 mb-4 italic">
-              Não lance o valor das massas aqui (o sistema já desconta elas sozinho na venda). Lance apenas caixinhas, adesivos, fitas, gasolina e gastos não previstos na receita!
-            </p>
+            <h3 className="text-lg font-bold text-red-800 dark:text-red-400 flex items-center gap-2 mb-4"><Receipt size={20} /> Lançar Despesa Extra</h3>
+            <p className="text-xs text-red-600/70 dark:text-red-400/70 mb-4 italic">Não lance o valor das massas aqui (o sistema já desconta elas sozinho na venda). Lance apenas caixinhas, adesivos, fitas, gasolina e gastos não previstos na receita!</p>
             <form onSubmit={handleAddExpense} className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1"><Input required type="text" placeholder="Descrição (Ex: 100 Caixinhas)" value={expenseForm.description} onChange={e => setExpenseForm({...expenseForm, description: e.target.value})} className="bg-white dark:bg-gray-800 text-sm" /></div>
               <div className="w-full sm:w-32"><Input required type="number" step="0.01" placeholder="R$ Valor" value={expenseForm.amount} onChange={e => setExpenseForm({...expenseForm, amount: e.target.value})} className="bg-white dark:bg-gray-800 text-sm" /></div>
               <div className="w-full sm:w-40"><Input required type="date" value={expenseForm.date} onChange={e => setExpenseForm({...expenseForm, date: e.target.value})} className="bg-white dark:bg-gray-800 text-xs" /></div>
-              <Button type="submit" disabled={isAddingExpense} className="bg-red-600 hover:bg-red-700 h-[42px] mt-1 sm:mt-0">
-                {isAddingExpense ? '...' : 'Descontar do Lucro'}
-              </Button>
+              <Button type="submit" disabled={isAddingExpense} className="bg-red-600 hover:bg-red-700 h-[42px] mt-1 sm:mt-0">Descontar do Lucro</Button>
             </form>
           </Card>
 
@@ -207,13 +208,12 @@ export const Dashboard = () => {
               <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
                 <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
                 <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
-                <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo atual se mantiver.</p>
+                <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo de vendas atual for mantido pelas próximas 4 semanas.</p>
               </div>
             </Card>
           </div>
         </div>
 
-        {/* COLUNA DIREITA: O MURAL DE POST-ITS */}
         <div className="flex flex-col gap-6">
           <Card className="bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-700/50 shadow-sm h-full">
             <h3 className="text-lg font-black text-yellow-800 dark:text-yellow-500 flex items-center gap-2 mb-4 border-b border-yellow-200 dark:border-yellow-700/50 pb-2">
@@ -245,14 +245,13 @@ export const Dashboard = () => {
               }
             </div>
           </Card>
-
           <div className="border-t border-red-200 dark:border-red-900/30 pt-6 flex justify-center">
             <button onClick={handleFactoryReset} disabled={isResetting} className="flex items-center gap-2 text-xs font-bold text-red-500 hover:text-red-700 transition opacity-50 hover:opacity-100"><AlertOctagon size={14} /> {isResetting ? 'Limpando banco...' : 'Factory Reset (Limpar Vendas/Estoque)'}</button>
           </div>
         </div>
       </div>
 
-      {/* EXTRATO FINANCEIRO E FIDELIDADE (IGUAIS) */}
+      {/* EXTRATO FINANCEIRO (DRE) DETALHADO */}
       <Modal isOpen={isStatementOpen} onClose={() => setIsStatementOpen(false)} title={`Extrato Financeiro (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
         <div className="flex flex-col gap-4">
           <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-xl flex justify-between items-center mb-2">
@@ -286,6 +285,31 @@ export const Dashboard = () => {
         </div>
       </Modal>
 
+      {/* NOVO: DETALHAMENTO DE ITENS VENDIDOS */}
+      <Modal isOpen={isItemsOpen} onClose={() => setIsItemsOpen(false)} title={`Composição de Vendas (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
+        <div className="flex flex-col gap-4">
+          <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl flex justify-between items-center mb-2 border border-orange-200 dark:border-orange-800/50">
+            <span className="font-bold text-orange-900 dark:text-orange-100">Total de Produtos Vendidos</span>
+            <span className="text-2xl font-black text-orange-600 dark:text-orange-400">{metrics.itemsSold} un.</span>
+          </div>
+          <h3 className="font-bold text-gray-800 dark:text-white mt-2 border-b dark:border-gray-700 pb-2">Destrinchando os {metrics.itemsSold} itens:</h3>
+          <div className="flex flex-col gap-2 max-h-[400px] overflow-y-auto pr-2">
+            {metrics.topProducts?.length === 0 ? <p className="text-sm text-gray-500">Nenhum cookie vendido no período.</p> : 
+              metrics.topProducts?.map((prod, idx) => (
+                <div key={idx} className="flex justify-between items-center bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
+                  <div className="flex items-center gap-3">
+                    <Cookie size={16} className="text-orange-400"/>
+                    <span className="font-bold text-sm text-gray-800 dark:text-white">{prod.name}</span>
+                  </div>
+                  <span className="font-black text-brand-dark text-lg">{prod.units}x</span>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </Modal>
+
+      {/* RELATÓRIO DE FIDELIDADE (CRM) */}
       <Modal isOpen={isLoyaltyOpen} onClose={() => setIsLoyaltyOpen(false)} title={`Inteligência de Clientes (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-2 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
