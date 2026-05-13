@@ -144,64 +144,59 @@ export const Dashboard = () => {
         {/* COLUNA ESQUERDA: DESPESAS, RANKING E METAS */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
-            {/* METAS */}
-            <Card>
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="text-lg font-bold text-gray-800 dark:text-white">Metas & Ritmo</h3>
-                {isEditingGoals ? <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-2 py-1 rounded"><Check size={16} /></button> : <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand"><Edit2 size={16} /></button>}
-              </div>
-              <div className="mb-6">
-                <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Diária {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span><span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span></div>
-                <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-brand rounded-full transition-all" style={{width:`${salesPercentDaily}%`}}></div></div>
-              </div>
-              <div className="mb-6">
-                <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Semanal {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span><span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span></div>
-                <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-blue-500 rounded-full transition-all" style={{width:`${salesPercentWeekly}%`}}></div></div>
-              </div>
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
-                <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
-                <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
-                <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo de vendas atual for mantido pelas próximas 4 semanas.</p>
-              </div>
-            </Card>
+          {/* LANÇAMENTO DE DESPESAS */}
+          <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-100 dark:border-red-900/30">
+            <h3 className="text-lg font-bold text-red-800 dark:text-red-400 flex items-center gap-2 mb-4">
+              <Receipt size={20} /> Lançar Despesa Extra
+            </h3>
+            <p className="text-xs text-red-600/70 dark:text-red-400/70 mb-4 italic">
+              Não lance o valor das massas aqui (o sistema já desconta elas sozinho na venda). Lance apenas caixinhas, adesivos, fitas, gasolina e gastos não previstos na receita!
+            </p>
+            <form onSubmit={handleAddExpense} className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1"><Input required type="text" placeholder="Descrição (Ex: 100 Caixinhas)" value={expenseForm.description} onChange={e => setExpenseForm({...expenseForm, description: e.target.value})} className="bg-white dark:bg-gray-800" /></div>
+              <div className="w-full sm:w-32"><Input required type="number" step="0.01" placeholder="R$ Valor" value={expenseForm.amount} onChange={e => setExpenseForm({...expenseForm, amount: e.target.value})} className="bg-white dark:bg-gray-800" /></div>
+              <div className="w-full sm:w-40"><Input required type="date" value={expenseForm.date} onChange={e => setExpenseForm({...expenseForm, date: e.target.value})} className="bg-white dark:bg-gray-800 text-sm" /></div>
+              <Button type="submit" disabled={isAddingExpense} className="bg-red-600 hover:bg-red-700 h-[42px] mt-1 sm:mt-0">
+                {isAddingExpense ? 'Lançando...' : 'Descontar'}
+              </Button>
+            </form>
+          </Card>
 
-            {/* DESPESAS E CAMPEÕES */}
+          <Card>
+            <h3 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-6"><Crown className="text-brand" /> Produtos Campeões</h3>
             <div className="flex flex-col gap-4">
-              <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-100 dark:border-red-900/30">
-                <h3 className="text-lg font-bold text-red-800 dark:text-red-400 flex items-center gap-2 mb-4">
-                  <Receipt size={20} /> Lançar Despesa
-                </h3>
-                <form onSubmit={handleAddExpense} className="flex flex-col gap-3">
-                  <Input required type="text" placeholder="Ex: Embalagens, Fitas" value={expenseForm.description} onChange={e => setExpenseForm({...expenseForm, description: e.target.value})} className="bg-white dark:bg-gray-800 text-sm" />
-                  <div className="flex gap-2">
-                    <Input required type="number" step="0.01" placeholder="R$ Valor" value={expenseForm.amount} onChange={e => setExpenseForm({...expenseForm, amount: e.target.value})} className="bg-white dark:bg-gray-800 text-sm w-1/2" />
-                    <Input required type="date" value={expenseForm.date} onChange={e => setExpenseForm({...expenseForm, date: e.target.value})} className="bg-white dark:bg-gray-800 text-xs w-1/2" />
+              {metrics.topProducts.length === 0 ? <p className="text-gray-500">Nenhuma venda registrada.</p> : 
+                metrics.topProducts.slice(0, 4).map((prod, index) => (
+                  <div key={index} className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3 last:border-0">
+                    <div className="flex items-center gap-4">
+                      <div className="w-8 h-8 rounded-full bg-brand/20 text-brand-dark flex items-center justify-center font-black">{index + 1}º</div>
+                      <div><p className="font-bold text-gray-800 dark:text-white">{prod.name}</p><p className="text-xs text-gray-500">{prod.units} unidades vendidas</p></div>
+                    </div>
+                    <div className="text-right"><p className="font-black text-green-600 dark:text-green-400">R$ {prod.profit.toFixed(2)}</p><p className="text-[10px] text-gray-400 uppercase">Margem em Vendas</p></div>
                   </div>
-                  <Button type="submit" disabled={isAddingExpense} className="bg-red-600 hover:bg-red-700 h-10 mt-2">
-                    {isAddingExpense ? '...' : 'Descontar do Lucro'}
-                  </Button>
-                </form>
-              </Card>
-
-              <Card className="flex-1">
-                <h3 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-4"><Crown className="text-brand" /> Campeões de Venda</h3>
-                <div className="flex flex-col gap-3">
-                  {metrics.topProducts.length === 0 ? <p className="text-xs text-gray-500">Nenhuma venda.</p> : 
-                    metrics.topProducts.slice(0, 3).map((prod, index) => (
-                      <div key={index} className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-2 last:border-0">
-                        <div className="flex items-center gap-3">
-                          <div className="w-6 h-6 rounded-full bg-brand/20 text-brand-dark flex items-center justify-center font-black text-xs">{index + 1}º</div>
-                          <div><p className="font-bold text-sm text-gray-800 dark:text-white">{prod.name}</p></div>
-                        </div>
-                        <div className="text-right"><p className="font-black text-green-600 dark:text-green-400 text-sm">R$ {prod.profit.toFixed(2)}</p></div>
-                      </div>
-                    ))}
-                </div>
-              </Card>
+                ))}
             </div>
-          </div>
+          </Card>
+
+          <Card>
+             <div className="flex justify-between items-center mb-6">
+              <h3 className="text-lg font-bold text-gray-800 dark:text-white">Metas & Ritmo</h3>
+              {isEditingGoals ? <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-2 py-1 rounded"><Check size={16} /></button> : <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand"><Edit2 size={16} /></button>}
+            </div>
+            <div className="mb-6">
+               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Diária {isEditingGoals && <input type="number" className="border ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span><span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span></div>
+               <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-brand rounded-full transition-all" style={{width:`${salesPercentDaily}%`}}></div></div>
+            </div>
+            <div className="mb-6">
+               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Semanal {isEditingGoals && <input type="number" className="border ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span><span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span></div>
+               <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-blue-500 rounded-full transition-all" style={{width:`${salesPercentWeekly}%`}}></div></div>
+            </div>
+            <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
+              <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
+              <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
+              <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo de vendas atual for mantido pelas próximas 4 semanas.</p>
+            </div>
+          </Card>
         </div>
 
         {/* COLUNA DIREITA: O MURAL DE POST-ITS E BOTÃO DE RESET */}
