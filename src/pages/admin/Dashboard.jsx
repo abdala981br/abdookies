@@ -56,12 +56,45 @@ export const Dashboard = () => {
     finally { setIsAddingExpense(false); }
   };
 
-  const handleFactoryReset = async () => { /* IGUAL AO ANTERIOR */ };
+  const handleFactoryReset = async () => {
+    if (!window.confirm("⚠️ ATENÇÃO: Isso vai ZERAR todas as vendas, clientes, pedidos pendentes, despesas E ZERAR os estoques atuais de ingredientes. Deseja continuar?")) return;
+    if (window.prompt("Digite 'BETA' para confirmar a limpeza total:") !== 'BETA') return alert("Cancelado.");
 
-  const isAutoPinned = (orderDate) => {
-    if (!orderDate) return false;
-    const diffDays = Math.ceil((new Date(orderDate) - new Date(todayStr)) / (1000 * 60 * 60 * 24));
-    return diffDays >= 0 && diffDays <= 2;
+    setIsResetting(true);
+    const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
+    try {
+      // 1. Zera Vendas
+      const salesSnap = await getDocs(collection(db, `admins/${adminUid}/sales`));
+      for (const d of salesSnap.docs) await deleteDoc(d.ref);
+      
+      // 2. Zera Clientes e Históricos
+      const customersSnap = await getDocs(collection(db, `admins/${adminUid}/customers`));
+      for (const d of customersSnap.docs) await deleteDoc(d.ref);
+      
+      // 3. Zera Pedidos Manuais Pendentes
+      const resSnap = await getDocs(collection(db, `admins/${adminUid}/reservations`));
+      for (const d of resSnap.docs) await deleteDoc(d.ref);
+      
+      // 4. Zera Pedidos do Site (Loja Online)
+      const onlineSnap = await getDocs(collection(db, "online_orders"));
+      for (const d of onlineSnap.docs) if (d.data().adminUid === adminUid) await deleteDoc(d.ref);
+      
+      // 5. Zera Despesas
+      const expSnap = await getDocs(collection(db, `admins/${adminUid}/expenses`));
+      for (const d of expSnap.docs) await deleteDoc(d.ref);
+      
+      // 6. ZERA A VITRINE DE COOKIES (Zera o estoque Livre e Apaga a Fornada)
+      const prodSnap = await getDocs(collection(db, `admins/${adminUid}/products`));
+      for (const d of prodSnap.docs) await updateDoc(d.ref, { stock: 0, nextBatchDate: '' });
+
+      // 7. NOVO: ZERA O ESTOQUE DOS INGREDIENTES (Apenas a quantidade vira 0, ele não apaga a farinha)
+      const ingSnap = await getDocs(collection(db, `admins/${adminUid}/ingredients`));
+      for (const d of ingSnap.docs) await updateDoc(d.ref, { currentStock: 0 });
+
+      alert("🧹 Tudo Zerado e Brilhando! Bem-vindo ao Lançamento Beta!");
+      window.location.reload(); 
+    } catch (error) { alert("Erro ao limpar dados."); } 
+    finally { setIsResetting(false); }
   };
 
   const urgentOrders = pendingOrders.filter(o => o.isPinned || isAutoPinned(o.customerInfo?.date || o.date)).sort((a, b) => (a.customerInfo?.date || a.date || '').localeCompare(b.customerInfo?.date || b.date || ''));
