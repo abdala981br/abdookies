@@ -24,6 +24,11 @@ export const useOperations = () => {
         ...snapManual.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'manual' }))
       ];
       
+      allOrders = allOrders.sort((a, b) => {
+        const dateA = a.customerInfo?.date || a.date || '9999-12-31';
+        const dateB = b.customerInfo?.date || b.date || '9999-12-31';
+        return dateA.localeCompare(dateB);
+      });
       setPendingOrders(allOrders);
     } catch (error) { console.error(error); } 
     finally { setLoading(false); }
@@ -37,7 +42,7 @@ export const useOperations = () => {
     } catch (error) {}
   }, []);
 
-  // MATEMÁTICA PERFEITA DE ESTOQUE (Só tira do banco físico quando VENDER)
+  // MATEMÁTICA DEFINITIVA DE BAIXA DE ESTOQUE!
   const deductStock = async (items) => {
     if (!items) return;
     const promises = items.map(async (item) => {
@@ -57,8 +62,10 @@ export const useOperations = () => {
     if (!adminUid) return false;
     try {
       await addDoc(collection(db, `admins/${adminUid}/sales`), { ...saleData, createdAt: serverTimestamp() });
+      
+      // SE FOR VENDA DIRETA (Dashboard ou PDV), BAIXA O ESTOQUE FÍSICO!
       if (saleData.type === 'pos' || saleData.type === 'quick_sale') {
-        await deductStock(saleData.items); // Venda Balcão dá baixa na hora!
+        await deductStock(saleData.items);
       }
       return true;
     } catch (error) { return false; }
@@ -78,7 +85,7 @@ export const useOperations = () => {
         date: new Date().toISOString()
       });
       
-      // O PULO DO GATO: Como acabou de entregar a reserva, AGORA DÁ BAIXA!
+      // SE FOR UMA ENCOMENDA QUE ESTAVA PENDENTE, ELA SÓ DÁ BAIXA FÍSICA AGORA, QUANDO VOCÊ APERTA "ENTREGUE"!
       await deductStock(order.items);
       await fetchPendingOrders();
     } catch (error) {}
@@ -108,7 +115,6 @@ export const useOperations = () => {
     } catch (error) {}
   };
 
-  // NOVA FUNÇÃO: PINAR/DESPINAR PEDIDOS MANUALMENTE
   const togglePinOrder = async (order) => {
     if (!adminUid) return;
     try {
