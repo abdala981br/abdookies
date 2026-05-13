@@ -5,7 +5,7 @@ export const Terms = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-12 px-4">
       <div className="max-w-3xl mx-auto bg-white dark:bg-gray-800 p-8 md:p-12 rounded-3xl shadow-xl">
         <h1 className="text-3xl font-black text-gray-800 dark:text-white mb-6">Termos de Uso & Privacidade</h1>
-        <p className="text-gray-500 mb-8 italic">Última atualização: Maio de 2024 (Fase Beta)</p>
+        <p className="text-gray-500 mb-8 italic">Última atualização: Maio de 2026 (Fase Beta)</p>
 
         <div className="space-y-6 text-gray-700 dark:text-gray-300 leading-relaxed">
           <section>
