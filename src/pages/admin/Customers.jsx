@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom'; // O LEITOR DE URL
 import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, CalendarDays, History, Lightbulb, MessageSquare } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
@@ -27,6 +28,7 @@ const NetworkTree = ({ customerName, customers, level = 0 }) => {
 };
 
 export const Customers = () => {
+  const location = useLocation(); // O LEITOR DE URL
   const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, fetchCustomerDossier } = useCustomers();
   
   const [activeTab, setActiveTab] = useState('list');
@@ -35,13 +37,33 @@ export const Customers = () => {
   const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '' });
   const [sortType, setSortType] = useState('name_asc');
 
-  // ESTADOS DO DOSSIÊ
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [activeDossier, setActiveDossier] = useState(null);
   const [dossierData, setDossierData] = useState({ history: [], myIdeas: [] });
   const [dossierLoading, setDossierLoading] = useState(false);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
+
+  const handleOpenDossier = async (customer) => {
+    setActiveDossier(customer);
+    setIsDossierOpen(true);
+    setDossierLoading(true);
+    const data = await fetchCustomerDossier(customer.name);
+    setDossierData(data);
+    setDossierLoading(false);
+  };
+
+  // A MAGIA DO TELETRANSPORTE ACONTECE AQUI!
+  useEffect(() => {
+    if (customers.length > 0 && !isDossierOpen) {
+      const params = new URLSearchParams(location.search);
+      const dossierName = params.get('dossier');
+      if (dossierName) {
+        const c = customers.find(x => x.name === dossierName);
+        if (c) handleOpenDossier(c);
+      }
+    }
+  }, [customers, location.search]);
 
   const handleOpenModal = (customer = null) => {
     if (customer) { setFormData({ name: customer.name || '', phone: customer.phone || '', referredBy: customer.referredBy || '' }); setEditingCustomer(customer); } 
@@ -54,15 +76,6 @@ export const Customers = () => {
     if (editingCustomer) await updateOrMergeCustomer(editingCustomer.id, formData);
     else await addCustomer(formData);
     setIsModalOpen(false);
-  };
-
-  const handleOpenDossier = async (customer) => {
-    setActiveDossier(customer);
-    setIsDossierOpen(true);
-    setDossierLoading(true);
-    const data = await fetchCustomerDossier(customer.name);
-    setDossierData(data);
-    setDossierLoading(false);
   };
 
   const getReferralsCount = (name) => {
@@ -90,11 +103,7 @@ export const Customers = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      
-      {/* DATALIST PARA O AUTOCOMPLETE DE INDICAÇÕES */}
-      <datalist id="customerNamesList">
-        {customers.map(c => <option key={c.id} value={c.name} />)}
-      </datalist>
+      <datalist id="customerNamesList">{customers.map(c => <option key={c.id} value={c.name} />)}</datalist>
 
       <div className="flex justify-between items-center">
         <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><Users /> Clientes & Rede MLM</h1></div>
@@ -108,11 +117,9 @@ export const Customers = () => {
 
       {loading ? <p className="text-gray-500 animate-pulse">Carregando carteira de clientes...</p> : activeTab === 'list' ? (
         <div className="flex flex-col gap-4">
-          
           <div className="flex flex-wrap items-center gap-2 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-xl border border-gray-200 dark:border-gray-700">
             <span className="text-sm font-bold text-gray-600 dark:text-gray-400 mr-2">Organizar lista por:</span>
             <button onClick={() => setSortType('name_asc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_asc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowDownAZ size={16}/> A-Z</button>
-            <button onClick={() => setSortType('name_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'name_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ArrowUpAZ size={16}/> Z-A</button>
             <button onClick={() => setSortType('purchases_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'purchases_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><ShoppingCart size={16}/> + Compras</button>
             <button onClick={() => setSortType('spent_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'spent_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><DollarSign size={16}/> LTV (R$ Gasto)</button>
             <button onClick={() => setSortType('referrals_desc')} className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm transition-colors ${sortType === 'referrals_desc' ? 'bg-brand text-yellow-900 font-bold' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}><Activity size={16}/> + Indicações</button>
@@ -139,7 +146,7 @@ export const Customers = () => {
                     return (
                       <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                         <td className="p-4 font-black">
-                          <button onClick={() => handleOpenDossier(c)} className="text-brand-dark hover:text-brand transition-colors flex items-center gap-2 text-left">
+                          <button onClick={() => handleOpenDossier(c)} className="text-brand-dark hover:underline flex items-center gap-2 text-left">
                             {c.name || 'Anônimo'}
                             {refs >= 2 && <Award size={14} className="text-yellow-500"/>}
                           </button>
@@ -172,8 +179,6 @@ export const Customers = () => {
         <Card className="p-8 overflow-x-auto">
           <h2 className="text-lg font-bold mb-6 text-gray-800 dark:text-white">Árvore de Indicações</h2>
           {rootCustomers.map(root => {
-            // A REGRA DE OURO DA ÁRVORE DE VOLTA AQUI!
-            // Esconde roots sem filhos da visão principal da árvore pra não poluir.
             if (getReferralsCount(root.name) === 0) return null; 
             return (
               <div key={root.id} className="mb-8">
@@ -185,11 +190,13 @@ export const Customers = () => {
         </Card>
       )}
 
-      {/* O DOSSIÊ DO CLIENTE */}
-      <Modal isOpen={isDossierOpen} onClose={() => setIsDossierOpen(false)} title={`Perfil do Cliente`}>
+      <Modal isOpen={isDossierOpen} onClose={() => {
+        setIsDossierOpen(false);
+        // Limpa a URL quando o modal fecha para não reabrir sozinho no F5
+        window.history.replaceState(null, '', '/admin/customers');
+      }} title={`Perfil do Cliente`}>
         {activeDossier && (
           <div className="flex flex-col gap-6">
-            
             <div className="bg-gradient-to-r from-brand to-brand-dark p-6 rounded-2xl text-yellow-950 shadow-lg">
               <h2 className="text-2xl font-black mb-1">{activeDossier.name}</h2>
               <p className="text-sm font-medium opacity-80 mb-4">{activeDossier.phone || 'Sem WhatsApp Cadastrado'}</p>
@@ -219,8 +226,6 @@ export const Customers = () => {
 
             {dossierLoading ? <p className="text-center py-10 text-gray-400">Carregando histórico...</p> : (
               <div className="flex flex-col gap-6">
-                
-                {/* TIMELINE DE COMPRAS */}
                 <div>
                   <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><History size={18}/> Histórico de Compras ({dossierData.history.length})</h3>
                   <div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-2">
@@ -238,7 +243,6 @@ export const Customers = () => {
                   </div>
                 </div>
 
-                {/* TIMELINE DE IDEIAS */}
                 {dossierData.myIdeas.length > 0 && (
                   <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
                     <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><Lightbulb size={18}/> Ideias e Feedbacks ({dossierData.myIdeas.length})</h3>
@@ -261,12 +265,10 @@ export const Customers = () => {
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Editar Cliente / Corrigir Indicação">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome Completo" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-          
           <div className="flex flex-col gap-1">
             <Input label="Quem Indicou? (Completar automático)" list="customerNamesList" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} />
             <p className="text-[10px] text-gray-500 italic mt-1">Dica: Ao digitar as primeiras letras, clique no nome que aparecer na lista para vincular corretamente o brinde!</p>
           </div>
-
           <Button type="submit" className="mt-4">Salvar Alterações</Button>
         </form>
       </Modal>
