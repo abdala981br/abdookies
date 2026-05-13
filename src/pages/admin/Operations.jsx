@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Edit, AlertTriangle, Phone, UserPlus, Pin } from 'lucide-react';
+import { Store, ShoppingCart, Clock, CheckCircle, Package, Plus, Trash2, Search, FileText, Tag, Edit, AlertTriangle, Phone, Pin } from 'lucide-react';
 import { useOperations } from '../../hooks/useOperations';
 import { useCatalog } from '../../hooks/useCatalog';
 import { useCustomers } from '../../hooks/useCustomers';
@@ -113,6 +113,7 @@ export const Operations = () => {
     return count;
   };
 
+  // A LÓGICA DE URGÊNCIA (AutoPin) QUE FALTAVA!
   const todayStr = new Date().toISOString().split('T')[0];
   const isAutoPinned = (orderDate) => {
     if (!orderDate) return false;
@@ -134,12 +135,12 @@ export const Operations = () => {
 
   // A LÓGICA DO FILTRO MULTI-USO (Nome, ID ou Data)
   const filteredOrders = sortedOrders.filter(order => {
-    if (!searchFilter) return true; // Mostra tudo se não tiver pesquisa
+    if (!searchFilter) return true; 
     
     const searchLower = searchFilter.toLowerCase();
     const orderDate = order.customerInfo?.date || order.date || '';
     const orderName = (order.customerInfo?.name || order.customerName || '').toLowerCase();
-    const orderId = order.id.slice(0,5).toLowerCase(); // Pega os 5 primeiros dígitos do ID (igual no carrinho)
+    const orderId = order.id.slice(0,5).toLowerCase(); 
 
     return orderDate.includes(searchFilter) || orderName.includes(searchLower) || orderId.includes(searchLower);
   });
@@ -239,7 +240,7 @@ export const Operations = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 flex flex-col gap-4">
             
-            {/* A BARRA DE PESQUISA SUPER INTELIGENTE AQUI */}
+            {/* A BARRA DE PESQUISA SUPER INTELIGENTE */}
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-2">
               <div className="flex items-center gap-2 w-full md:w-auto relative">
                 <Search size={20} className="text-gray-400 absolute left-3" />
@@ -336,6 +337,7 @@ export const Operations = () => {
         </div>
       )}
 
+      {/* MODAL DE EDIÇÃO DE PEDIDOS */}
       <Modal isOpen={isEditOrderModalOpen} onClose={() => setIsEditOrderModalOpen(false)} title="Corrigir Dados do Cliente">
         <form onSubmit={handleEditOrderSubmit} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente (Correto)" list="customerNamesList" value={editingOrder?.editName || ''} onChange={e => setEditingOrder({...editingOrder, editName: e.target.value})} />
@@ -345,6 +347,7 @@ export const Operations = () => {
         </form>
       </Modal>
 
+      {/* MODAL ENCOMENDA MANUAL */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Nova Encomenda Manual">
         <form onSubmit={handleAddManualOrder} className="flex flex-col gap-4">
           <Input required label="Nome do Cliente" list="customerNamesList" value={manualOrder.customerName} onChange={e => setManualOrder({...manualOrder, customerName: e.target.value})} />
