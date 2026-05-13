@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { ErrorBoundary } from './components/ErrorBoundary'; // NOVO: A Tela de Erro
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 import { Storefront } from './pages/Storefront';
 import { Login } from './pages/Login';
@@ -12,9 +12,8 @@ import { Customers } from './pages/admin/Customers';
 import { Dashboard } from './pages/admin/Dashboard';
 import { Operations } from './pages/admin/Operations';
 import { Ideas } from './pages/admin/Ideas';
-import { Terms } from './pages/Terms'; // NOVO: Página de Termos
+import { Terms } from './pages/Terms';
 
-// COMPONENTE DO AVISO DE COOKIES / BETA
 const CookieBanner = () => {
   const [isVisible, setIsVisible] = useState(false);
 
