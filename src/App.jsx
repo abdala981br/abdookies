@@ -34,11 +34,11 @@ const CookieBanner = () => {
     <div className="fixed bottom-0 left-0 right-0 z-[100] bg-gray-900 text-white p-4 shadow-2xl border-t-4 border-brand">
       <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="text-sm">
-          <p className="font-black text-brand mb-1">🍪 Opa, nós usamos dois tipos de cookies aqui!</p>
+          <p className="font-black text-brand mb-1">Opa, nós usamos dois tipos de cookies aqui!</p>
           <p className="text-gray-300">
             Os primeiros são os nossos maravilhosos cookies de comer. Os segundos são arquivos de dados que salvamos no seu navegador para fazer a lojinha funcionar direito.
             <br />
-            ⚠️ <strong>Aviso:</strong> A nossa loja está em <strong>Fase BETA</strong>! Pode haver algumas formiguinhas (bugs) pelo caminho. 
+            <strong>Aviso:</strong> A nossa loja está em <strong>Fase BETA</strong>! Pode haver algumas formiguinhas (bugs) pelo caminho. 
             Ao continuar, você aceita nossos <a href="/termos" target="_blank" className="text-brand underline font-bold">Termos de Uso</a>.
           </p>
         </div>
