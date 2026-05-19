@@ -75,6 +75,7 @@ function App() {
                     <Route path="customers" element={<Customers />} />
                     <Route path="ideas" element={<Ideas />} />
                     <Route path="marketing" element={<Marketing />} />
+                    <Route path="/evento/:slug" element={<LandingPage />} />
                   </Routes>
                 </AdminLayout>
               </ProtectedRoute>
