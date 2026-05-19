@@ -63,8 +63,10 @@ export const Marketing = () => {
                 dangerouslySetInnerHTML={{ __html: banner.bannerCode }}
               />
               
-              <div className="p-4 flex justify-between items-center bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800">
-                <span className="text-xs bg-brand/20 text-brand-dark px-2 py-1 rounded font-bold">Link: /evento/{banner.slug}</span>
+               <div className="p-4 flex justify-between items-center bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800">
+                <a href={`/evento/${banner.slug}`} target="_blank" rel="noreferrer" className="text-xs bg-brand/20 text-brand-dark px-2 py-1 rounded font-bold hover:bg-brand transition-colors cursor-pointer">
+                  Acessar: /evento/{banner.slug}
+                </a>
                 <div className="flex gap-2">
                   <button onClick={() => toggleBannerVisibility(banner.id, banner.visible)} className="p-2 text-gray-500 hover:text-brand">{banner.visible ? <Eye size={18}/> : <EyeOff size={18}/>}</button>
                   <button onClick={() => handleOpenModal(banner)} className="p-2 text-blue-500 hover:text-blue-700"><Edit size={18}/></button>
