@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom'; // NOVO: Para teletransportar o clique do banner
+import { useNavigate } from 'react-router-dom';
 import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2 } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
-import { useCMS } from '../hooks/useCMS'; // NOVO: Traz os banners vivos!
+import { useCMS } from '../hooks/useCMS'; // Trazendo os banners
 import { ProductCard } from '../components/storefront/ProductCard';
 import { CartDrawer } from '../components/storefront/CartDrawer';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 
 export const Storefront = () => {
-  const navigate = useNavigate();
+  const navigate = useNavigate(); // O motor de teletransporte!
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
   const { pendingOrders, fetchPendingOrders } = useOperations();
-  const { banners, fetchBanners } = useCMS(); // NOVO
+  const { banners, fetchBanners } = useCMS(); // Puxa os banners
   const { items } = useCartStore();
   
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -29,11 +29,10 @@ export const Storefront = () => {
   const STORE_PHONE = "11952210115";
   const INSTAGRAM_HANDLE = "abdookies";
 
-  // Busca os Banners junto com a loja!
   useEffect(() => { 
     fetchActiveProducts(); 
     fetchPendingOrders(); 
-    fetchBanners();
+    fetchBanners(); // Carrega os banners ao abrir a loja
   }, [fetchActiveProducts, fetchPendingOrders, fetchBanners]);
 
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
@@ -51,8 +50,8 @@ export const Storefront = () => {
 
   const handleIdeaSubmit = async (e) => {
     e.preventDefault();
-    if (!ideaForm.name || ideaForm.name.trim() === '') return alert("Faltou o seu Nome! Conta pra gente quem você é");
-    if (!ideaForm.text || ideaForm.text.trim() === '') return alert("Ei, faltou escrever a sua ideia ou feedback na mensagem!");
+    if (!ideaForm.name || ideaForm.name.trim() === '') return alert("Faltou o seu Nome! Conta pra gente quem você é 😊");
+    if (!ideaForm.text || ideaForm.text.trim() === '') return alert("Ei, faltou escrever a sua ideia ou feedback na mensagem! 🍪");
 
     setIsSubmittingIdea(true);
     const success = await submitIdea(ideaForm);
@@ -73,32 +72,26 @@ export const Storefront = () => {
   };
   
   const todayStr = new Date().toISOString().split('T')[0];
-  
   const readyToGo = products.filter(p => {
     const availableStock = (p.stock || 0) - getReservedCount(p.name);
     return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
   });
   const toOrder = products;
 
-  // Carrossel Simples (Roda sozinho os Banners Visíveis a cada 5 segundos)
+  // Lógica do Carrossel Automático
   const activeBanners = banners.filter(b => b.visible);
   const [currentBanner, setCurrentBanner] = useState(0);
   useEffect(() => {
     if (activeBanners.length <= 1) return;
-    const timer = setInterval(() => {
-      setCurrentBanner(prev => (prev + 1) % activeBanners.length);
-    }, 5000);
+    const timer = setInterval(() => { setCurrentBanner(prev => (prev + 1) % activeBanners.length); }, 5000);
     return () => clearInterval(timer);
   }, [activeBanners.length]);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative">
       
-      {/* TOAST FLUTUANTE DE NOTIFICAÇÃO */}
       <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
-        <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
-          <CheckCircle2 size={18} /> {toastMessage}
-        </div>
+        <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2"><CheckCircle2 size={18} /> {toastMessage}</div>
       </div>
 
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
@@ -117,27 +110,24 @@ export const Storefront = () => {
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
         
-        {/* O MEGA CARROSSEL NO TOPO DA VITRINE */}
-        {activeTab === 'menu' && activeBanners.length > 0 && (
-          <div className="mb-10 w-full overflow-hidden rounded-[2rem] shadow-xl relative cursor-pointer" onClick={() => navigate(`/evento/${activeBanners[currentBanner].slug}`)}>
-            <div 
-              className="w-full transition-opacity duration-500 ease-in-out"
-              dangerouslySetInnerHTML={{ __html: activeBanners[currentBanner].bannerCode }}
-            />
-            {/* Bolinhas de navegação */}
-            {activeBanners.length > 1 && (
-              <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2">
-                {activeBanners.map((_, i) => (
-                  <div key={i} className={`w-2 h-2 rounded-full transition-all ${i === currentBanner ? 'bg-white scale-125' : 'bg-white/50'}`} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* RESTO DO CÓDIGO DA VITRINE E MURAL CONTINUA IGUALZINHO... */}
         {activeTab === 'menu' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
+            
+            {/* O CARROSSEL MÁGICO QUE TE LEVA PRA LANDING PAGE! */}
+            {activeBanners.length > 0 && (
+              <div 
+                className="w-full overflow-hidden rounded-[2rem] shadow-xl relative cursor-pointer hover:shadow-2xl transition-shadow" 
+                onClick={() => navigate(`/evento/${activeBanners[currentBanner].slug}`)}
+              >
+                <div className="w-full transition-opacity duration-500 ease-in-out" dangerouslySetInnerHTML={{ __html: activeBanners[currentBanner].bannerCode }} />
+                {activeBanners.length > 1 && (
+                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2">
+                    {activeBanners.map((_, i) => <div key={i} className={`w-2 h-2 rounded-full transition-all ${i === currentBanner ? 'bg-white scale-125' : 'bg-white/50'}`} />)}
+                  </div>
+                )}
+              </div>
+            )}
+
             {loading ? <p className="text-gray-500">Carregando fornadas...</p> : products.length === 0 ? <p className="text-gray-500">Nenhum cookie disponível no momento.</p> : (
               <>
                 {readyToGo.length > 0 && (
@@ -145,10 +135,7 @@ export const Storefront = () => {
                     <h2 className="text-2xl font-black mb-2 text-green-600 dark:text-green-500 flex items-center gap-2"><Zap size={24} /> Pronta Entrega</h2>
                     <p className="text-sm text-green-800/70 dark:text-green-400 mb-6">Poucas unidades disponíveis para hoje! Corra antes que acabe.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {readyToGo.map(p => {
-                        const available = (p.stock || 0) - getReservedCount(p.name);
-                        return <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true, availableStock: available}} />
-                      })}
+                      {readyToGo.map(p => { return <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true, availableStock: (p.stock || 0) - getReservedCount(p.name)}} /> })}
                     </div>
                   </div>
                 )}
@@ -157,10 +144,7 @@ export const Storefront = () => {
                   <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2"><CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio)</h2>
                   <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para as próximas fornadas.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {toOrder.map(p => {
-                      const available = (p.stock || 0) - getReservedCount(p.name);
-                      return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: available}} />
-                    })}
+                    {toOrder.map(p => { return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: (p.stock || 0) - getReservedCount(p.name)}} /> })}
                   </div>
                 </div>
               </>
@@ -168,6 +152,7 @@ export const Storefront = () => {
           </div>
         )}
 
+        {/* ... [O MURAL DA COMUNIDADE AQUI FICA IGUAL] ... */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
@@ -216,7 +201,7 @@ export const Storefront = () => {
                   {ideaForm.type === 'feedback' && (
                     <label className="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer pt-2 mt-1 border-t border-gray-100 dark:border-gray-800">
                       <input type="checkbox" checked={ideaForm.canPublish} onChange={e => setIdeaForm({...ideaForm, canPublish: e.target.checked})} className="w-4 h-4 text-brand rounded focus:ring-brand cursor-pointer mt-0.5 shrink-0" /> 
-                      <span>Eu autorizo a publicação deste feedback, juntamente com o meu nome/arroba, nas redes sociais e materiais da marca.</span>
+                      <span>Eu autorizo a publicação deste feedback nas redes sociais e materiais da marca.</span>
                     </label>
                   )}
 
@@ -241,27 +226,13 @@ export const Storefront = () => {
             </div>
             <div className="flex flex-col gap-3">
               <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Fale com a gente</h3>
-              <a href={`https://wa.me/55${STORE_PHONE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-green-500 transition-colors w-max">
-                <MessageCircle size={18} /> (11) 95221-0115
-              </a>
-              <a href={`https://instagram.com/${INSTAGRAM_HANDLE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 transition-colors w-max">
-                <Instagram size={18} /> @{INSTAGRAM_HANDLE}
-              </a>
-              <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max">
-                <Mail size={18} /> o.abdookie@gmail.com
-              </a>
-            </div>
-            <div className="flex flex-col gap-3">
-              <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Operação</h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
-                <span>Retiradas na UNESP</span>
-                <span>Entregas (Bela Vista e Vila Alemã)</span>
-              </p>
+              <a href={`https://wa.me/55${STORE_PHONE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-green-500 transition-colors w-max"><MessageCircle size={18} /> (11) 95221-0115</a>
+              <a href={`https://instagram.com/${INSTAGRAM_HANDLE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 transition-colors w-max"><Instagram size={18} /> @{INSTAGRAM_HANDLE}</a>
+              <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max"><Mail size={18} /> o.abdookie@gmail.com</a>
             </div>
           </div>
           <div className="border-t border-gray-100 dark:border-gray-800 mt-8 pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-400">
             <p>© {new Date().getFullYear()} Abdookies. Todos os direitos reservados.</p>
-            <p>Feito com ❤️ para adoçar a sua vida.</p>
           </div>
         </div>
       </footer>
