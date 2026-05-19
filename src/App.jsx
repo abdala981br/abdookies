@@ -12,8 +12,9 @@ import { Customers } from './pages/admin/Customers';
 import { Dashboard } from './pages/admin/Dashboard';
 import { Operations } from './pages/admin/Operations';
 import { Ideas } from './pages/admin/Ideas';
-import { Marketing } from './pages/admin/Marketing'; // <-- AQUI ESTÁ A NOVA IMPORTAÇÃO
+import { Marketing } from './pages/admin/Marketing';
 import { Terms } from './pages/Terms';
+import { LandingPage } from './pages/LandingPage'
 
 const CookieBanner = () => {
   const [isVisible, setIsVisible] = useState(false);
