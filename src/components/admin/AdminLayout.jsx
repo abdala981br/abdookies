@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useNavigate, Link } from 'react-router-dom';
-import { LayoutDashboard, Store, Package, Users, LogOut, ShoppingBag, Lightbulb, Moon, Sun, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, Store, Package, Users, LogOut, ShoppingBag, Lightbulb, Moon, Sun, ExternalLink, Megaphone } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 
