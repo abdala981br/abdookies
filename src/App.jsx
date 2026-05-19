@@ -13,6 +13,7 @@ import { Dashboard } from './pages/admin/Dashboard';
 import { Operations } from './pages/admin/Operations';
 import { Ideas } from './pages/admin/Ideas';
 import { Terms } from './pages/Terms';
+import { Marketing } from './pages/admin/Marketing';
 
 const CookieBanner = () => {
   const [isVisible, setIsVisible] = useState(false);
@@ -72,6 +73,7 @@ function App() {
                     <Route path="catalog" element={<Catalog />} />
                     <Route path="customers" element={<Customers />} />
                     <Route path="ideas" element={<Ideas />} />
+                    <Route path="marketing" element={<Marketing />} /> {
                   </Routes>
                 </AdminLayout>
               </ProtectedRoute>
