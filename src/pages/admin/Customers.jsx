@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom'; // O LEITOR DE URL
+import { useLocation, useNavigate } from 'react-router-dom'; 
 import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, CalendarDays, History, Lightbulb, MessageSquare } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
@@ -28,14 +28,20 @@ const NetworkTree = ({ customerName, customers, level = 0 }) => {
 };
 
 export const Customers = () => {
-  const location = useLocation(); // O LEITOR DE URL
+  const location = useLocation(); 
+  const navigate = useNavigate();
   const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, fetchCustomerDossier } = useCustomers();
   
   const [activeTab, setActiveTab] = useState('list');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
-  const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '' });
   const [sortType, setSortType] = useState('name_asc');
+
+  // FORMULÁRIO COM OS CAMPOS DE HISTÓRICO MANUAL
+  const [formData, setFormData] = useState({ 
+    name: '', phone: '', referredBy: '', 
+    purchases: '', totalSpent: '', lastPurchase: '' 
+  });
 
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [activeDossier, setActiveDossier] = useState(null);
@@ -53,7 +59,6 @@ export const Customers = () => {
     setDossierLoading(false);
   };
 
-  // A MAGIA DO TELETRANSPORTE ACONTECE AQUI!
   useEffect(() => {
     if (customers.length > 0 && !isDossierOpen) {
       const params = new URLSearchParams(location.search);
@@ -65,16 +70,37 @@ export const Customers = () => {
     }
   }, [customers, location.search]);
 
+  // ABRIR O MODAL: Carrega os dados antigos se for editar, ou zera tudo se for novo
   const handleOpenModal = (customer = null) => {
-    if (customer) { setFormData({ name: customer.name || '', phone: customer.phone || '', referredBy: customer.referredBy || '' }); setEditingCustomer(customer); } 
-    else { setFormData({ name: '', phone: '', referredBy: '' }); setEditingCustomer(null); }
+    if (customer) { 
+      setFormData({ 
+        name: customer.name || '', 
+        phone: customer.phone || '', 
+        referredBy: customer.referredBy || '',
+        purchases: customer.purchases || 0,
+        totalSpent: customer.totalSpent ? customer.totalSpent.toFixed(2) : '0.00',
+        lastPurchase: customer.lastPurchase ? customer.lastPurchase.split('T')[0] : ''
+      }); 
+      setEditingCustomer(customer); 
+    } else { 
+      setFormData({ name: '', phone: '', referredBy: '', purchases: '', totalSpent: '', lastPurchase: '' }); 
+      setEditingCustomer(null); 
+    }
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (editingCustomer) await updateOrMergeCustomer(editingCustomer.id, formData);
-    else await addCustomer(formData);
+    
+    // Tratando os números
+    const dataToSave = {
+      ...formData,
+      purchases: Number(formData.purchases) || 0,
+      totalSpent: Number(String(formData.totalSpent).replace(',', '.')) || 0,
+    };
+
+    if (editingCustomer) await updateOrMergeCustomer(editingCustomer.id, dataToSave);
+    else await addCustomer(dataToSave);
     setIsModalOpen(false);
   };
 
@@ -100,6 +126,14 @@ export const Customers = () => {
   });
 
   const rootCustomers = sortedCustomers.filter(c => !c.referredBy || c.referredBy.trim() === '');
+
+  // Evita erro no split da data da tabela
+  const safeFormatDate = (dateString) => {
+    if (!dateString) return '-';
+    if (dateString.includes('T')) return dateString.split('T')[0].split('-').reverse().join('/');
+    if (dateString.includes('-')) return dateString.split('-').reverse().join('/');
+    return dateString;
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -163,7 +197,7 @@ export const Customers = () => {
                         <td className="p-4 text-sm font-bold text-gray-600 dark:text-gray-300">{topCookie}</td>
                         <td className="p-4">
                           <div className="flex gap-2 justify-center">
-                            <button onClick={() => handleOpenModal(c)} className="p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded text-blue-500 hover:bg-blue-100" title="Editar / Fazer Merge"><GitMerge size={16}/></button>
+                            <button onClick={() => handleOpenModal(c)} className="p-1.5 bg-blue-50 dark:bg-blue-900/20 rounded text-blue-500 hover:bg-blue-100" title="Editar / Adicionar Histórico"><GitMerge size={16}/></button>
                             <button onClick={() => { if(window.confirm("Excluir cliente? Perderá o histórico.")) deleteCustomer(c.id); }} className="p-1.5 bg-red-50 dark:bg-red-900/20 rounded text-red-500 hover:bg-red-100"><Trash2 size={16}/></button>
                           </div>
                         </td>
@@ -190,17 +224,13 @@ export const Customers = () => {
         </Card>
       )}
 
-      <Modal isOpen={isDossierOpen} onClose={() => {
-        setIsDossierOpen(false);
-        // Limpa a URL quando o modal fecha para não reabrir sozinho no F5
-        window.history.replaceState(null, '', '/admin/customers');
-      }} title={`Perfil do Cliente`}>
+      {/* O DOSSIÊ */}
+      <Modal isOpen={isDossierOpen} onClose={() => { setIsDossierOpen(false); window.history.replaceState(null, '', '/admin/customers'); }} title={`Perfil do Cliente`}>
         {activeDossier && (
           <div className="flex flex-col gap-6">
             <div className="bg-gradient-to-r from-brand to-brand-dark p-6 rounded-2xl text-yellow-950 shadow-lg">
               <h2 className="text-2xl font-black mb-1">{activeDossier.name}</h2>
               <p className="text-sm font-medium opacity-80 mb-4">{activeDossier.phone || 'Sem WhatsApp Cadastrado'}</p>
-              
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-white/20 p-3 rounded-lg backdrop-blur-sm">
                   <p className="text-[10px] uppercase font-bold opacity-70 mb-1">Lifetime Value (LTV)</p>
@@ -227,12 +257,12 @@ export const Customers = () => {
             {dossierLoading ? <p className="text-center py-10 text-gray-400">Carregando histórico...</p> : (
               <div className="flex flex-col gap-6">
                 <div>
-                  <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><History size={18}/> Histórico de Compras ({dossierData.history.length})</h3>
+                  <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><History size={18}/> Histórico de Compras</h3>
                   <div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-2">
-                    {dossierData.history.length === 0 ? <p className="text-sm text-gray-500">Nenhuma compra registrada.</p> : dossierData.history.map((sale, i) => (
+                    {dossierData.history.length === 0 ? <p className="text-sm text-gray-500">Apenas compras importadas manualmente.</p> : dossierData.history.map((sale, i) => (
                       <div key={i} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 p-3 rounded-lg flex justify-between items-center">
                         <div>
-                          <p className="text-xs text-gray-500 font-bold mb-1">{sale.date?.split('T')[0].split('-').reverse().join('/')}</p>
+                          <p className="text-xs text-gray-500 font-bold mb-1">{safeFormatDate(sale.date || sale.createdAt)}</p>
                           <div className="text-sm font-bold text-gray-700 dark:text-gray-300">
                             {sale.items?.map((item, idx) => <span key={idx} className="block">• {item.quantity}x {item.name}</span>)}
                           </div>
@@ -242,34 +272,33 @@ export const Customers = () => {
                     ))}
                   </div>
                 </div>
-
-                {dossierData.myIdeas.length > 0 && (
-                  <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
-                    <h3 className="font-bold text-gray-800 dark:text-white mb-3 flex items-center gap-2"><Lightbulb size={18}/> Ideias e Feedbacks ({dossierData.myIdeas.length})</h3>
-                    <div className="flex flex-col gap-3 max-h-40 overflow-y-auto pr-2">
-                      {dossierData.myIdeas.map((idea, i) => (
-                        <div key={i} className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg border border-blue-100 dark:border-blue-800/50">
-                          <p className="text-[10px] text-blue-500 font-bold uppercase tracking-wider mb-1">{idea.type}</p>
-                          <p className="text-sm italic text-gray-700 dark:text-gray-300">"{idea.text}"</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>
         )}
       </Modal>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Editar Cliente / Corrigir Indicação">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Cadastro e Histórico Manual">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome Completo" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-          <div className="flex flex-col gap-1">
+          
+          <div className="flex flex-col gap-1 mb-2">
             <Input label="Quem Indicou? (Completar automático)" list="customerNamesList" value={formData.referredBy} onChange={e => setFormData({...formData, referredBy: e.target.value})} />
-            <p className="text-[10px] text-gray-500 italic mt-1">Dica: Ao digitar as primeiras letras, clique no nome que aparecer na lista para vincular corretamente o brinde!</p>
+            <p className="text-[10px] text-gray-500 italic mt-1">Dica: Ao digitar as primeiras letras, clique no nome da lista para vincular a indicação!</p>
           </div>
-          <Button type="submit" className="mt-4">Salvar Alterações</Button>
+
+          <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+            <h3 className="text-sm font-bold text-brand-dark mb-3">Histórico Pregresso (Opcional)</h3>
+            <p className="text-xs text-gray-500 mb-4">Se este cliente já comprava com você antes do sistema, adicione os valores antigos dele aqui para atualizar o LTV e Fidelidade.</p>
+            
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <Input type="number" label="Qtd de Compras" placeholder="Ex: 5" value={formData.purchases} onChange={e => setFormData({...formData, purchases: e.target.value})} />
+              <Input type="number" step="0.01" label="Total Gasto (R$)" placeholder="Ex: 150,00" value={formData.totalSpent} onChange={e => setFormData({...formData, totalSpent: e.target.value})} />
+            </div>
+            <Input type="date" label="Data da Última Compra" value={formData.lastPurchase} onChange={e => setFormData({...formData, lastPurchase: e.target.value})} />
+          </div>
+
+          <Button type="submit" className="mt-2 h-12 shadow-lg">Salvar Dados</Button>
         </form>
       </Modal>
     </div>
