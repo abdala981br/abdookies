@@ -118,29 +118,33 @@ export const Storefront = () => {
         {activeTab === 'menu' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
             
-            {/* O CARROSSEL (Livre de abas fantasmas e 100% interativo) */}
+            {/* O CARROSSEL (Sem sobras de fundo e bolinhas integradas) */}
             {activeBanners.length > 0 && (
-              <div className="mb-6 w-full h-44 md:h-56 rounded-[2rem] shadow-lg relative overflow-hidden bg-gray-100 dark:bg-gray-800 isolate">
+              <div 
+                className="mb-6 w-full min-h-[160px] md:min-h-[224px] rounded-[2rem] shadow-lg relative overflow-hidden cursor-pointer hover:shadow-2xl transition-shadow group" 
+                onClick={() => navigate(`/evento/${activeBanners[currentBanner].slug}`)}
+              >
                 
                 {/* CAMADAS DO CARROSSEL */}
                 {activeBanners.map((banner, i) => (
                   <div 
                     key={banner.id}
-                    // A MÁGICA DO FADE SUAVE ESTÁ AQUI (duration-1000 faz a transição em 1 segundo perfeito)
-                    className={`absolute inset-0 w-full h-full cursor-pointer transition-opacity duration-1000 ease-in-out flex flex-col ${i === currentBanner ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}
-                    onClick={() => navigate(`/evento/${banner.slug}`)}
-                    dangerouslySetInnerHTML={{ __html: banner.bannerCode }}
-                  />
+                    // O absolute preenche 100% do espaço (inset-0)
+                    className={`absolute inset-0 w-full h-full transition-opacity duration-1000 ease-in-out flex flex-col ${i === currentBanner ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}
+                  >
+                     {/* Este wrapper força o HTML injetado a crescer (h-full e w-full) */}
+                     <div className="w-full h-full [&>div]:w-full [&>div]:h-full" dangerouslySetInnerHTML={{ __html: banner.bannerCode }} />
+                  </div>
                 ))}
 
-                {/* BOTÕES DE NAVEGAÇÃO (BOLINHAS CLICÁVEIS) */}
+                {/* BOTÕES DE NAVEGAÇÃO FLUTUANDO DENTRO DO BANNER */}
                 {activeBanners.length > 1 && (
-                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-3 z-20">
+                  <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-3 z-20 opacity-70 group-hover:opacity-100 transition-opacity">
                     {activeBanners.map((_, i) => (
                       <button 
                         key={i} 
-                        onClick={(e) => { e.stopPropagation(); setCurrentBanner(i); }} // Se clicar na bolinha, não abre a landing page, só muda o banner!
-                        className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${i === currentBanner ? 'bg-white scale-125 shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'bg-white/40 hover:bg-white/70'}`} 
+                        onClick={(e) => { e.stopPropagation(); setCurrentBanner(i); }} 
+                        className={`w-2.5 h-2.5 rounded-full transition-all duration-300 shadow-md ${i === currentBanner ? 'bg-white scale-125' : 'bg-white/40 hover:bg-white/70 border border-white/20'}`} 
                         aria-label={`Ir para o banner ${i + 1}`}
                       />
                     ))}
@@ -148,7 +152,6 @@ export const Storefront = () => {
                 )}
               </div>
             )}
-
             {loading ? <p className="text-gray-500">Carregando fornadas...</p> : products.length === 0 ? <p className="text-gray-500">Nenhum cookie disponível no momento.</p> : (
               <>
                 {readyToGo.length > 0 && (
