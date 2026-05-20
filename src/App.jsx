@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { HashRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom'; // VOLTOU PRO BROWSER ROUTER OFICIAL
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary'; 
 
@@ -40,7 +40,7 @@ const CookieBanner = () => {
             Os primeiros são os nossos maravilhosos cookies de comer. Os segundos são arquivos de dados que salvamos no seu navegador para fazer a lojinha funcionar direito.
             <br />
             ⚠️ <strong>Aviso:</strong> A nossa loja está em <strong>Fase BETA</strong>! Pode haver algumas formiguinhas (bugs) pelo caminho. 
-            Ao continuar, você aceita nossos <a href="#/termos" target="_blank" className="text-brand underline font-bold">Termos de Uso</a>.
+            Ao continuar, você aceita nossos <a href="/termos" target="_blank" className="text-brand underline font-bold">Termos de Uso</a>.
           </p>
         </div>
         <button onClick={handleAccept} className="bg-brand hover:bg-brand-dark text-yellow-950 font-black px-6 py-3 rounded-xl shrink-0 w-full md:w-auto transition-transform hover:scale-105">
@@ -54,7 +54,8 @@ const CookieBanner = () => {
 function App() {
   return (
     <ErrorBoundary>
-      <HashRouter>
+      {/* O BROWSER ROUTER FAZ OS LINKS NORMAIS FUNCIONAREM PERFEITAMENTE! */}
+      <BrowserRouter>
         <Routes>
           {/* ROTAS PÚBLICAS */}
           <Route path="/" element={<Storefront />} />
@@ -83,7 +84,7 @@ function App() {
           />
         </Routes>
         <CookieBanner />
-      </HashRouter>
+      </BrowserRouter>
     </ErrorBoundary>
   );
 }
