@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { HashRouter, Routes, Route } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary'; 
 
@@ -14,7 +14,7 @@ import { Operations } from './pages/admin/Operations';
 import { Ideas } from './pages/admin/Ideas';
 import { Marketing } from './pages/admin/Marketing';
 import { Terms } from './pages/Terms';
-import { LandingPage } from './pages/LandingPage'
+import { LandingPage } from './pages/LandingPage';
 
 const CookieBanner = () => {
   const [isVisible, setIsVisible] = useState(false);
@@ -35,12 +35,12 @@ const CookieBanner = () => {
     <div className="fixed bottom-0 left-0 right-0 z-[100] bg-gray-900 text-white p-4 shadow-2xl border-t-4 border-brand">
       <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="text-sm">
-          <p className="font-black text-brand mb-1">Opa, nós usamos dois tipos de cookies aqui!</p>
+          <p className="font-black text-brand mb-1">🍪 Opa, nós usamos dois tipos de cookies aqui!</p>
           <p className="text-gray-300">
             Os primeiros são os nossos maravilhosos cookies de comer. Os segundos são arquivos de dados que salvamos no seu navegador para fazer a lojinha funcionar direito.
             <br />
-            <strong>Aviso:</strong> A nossa loja está em <strong>Fase BETA</strong>! Pode haver algumas formiguinhas (bugs) pelo caminho. 
-            Ao continuar, você aceita nossos <a href="/termos" target="_blank" className="text-brand underline font-bold">Termos de Uso</a>.
+            ⚠️ <strong>Aviso:</strong> A nossa loja está em <strong>Fase BETA</strong>! Pode haver algumas formiguinhas (bugs) pelo caminho. 
+            Ao continuar, você aceita nossos <a href="#/termos" target="_blank" className="text-brand underline font-bold">Termos de Uso</a>.
           </p>
         </div>
         <button onClick={handleAccept} className="bg-brand hover:bg-brand-dark text-yellow-950 font-black px-6 py-3 rounded-xl shrink-0 w-full md:w-auto transition-transform hover:scale-105">
@@ -54,12 +54,13 @@ const CookieBanner = () => {
 function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
+      <HashRouter>
         <Routes>
           {/* ROTAS PÚBLICAS */}
           <Route path="/" element={<Storefront />} />
           <Route path="/login" element={<Login />} />
           <Route path="/termos" element={<Terms />} />
+          <Route path="/evento/:slug" element={<LandingPage />} />
 
           {/* ROTAS PRIVADAS (ADMIN) */}
           <Route 
@@ -75,7 +76,6 @@ function App() {
                     <Route path="customers" element={<Customers />} />
                     <Route path="ideas" element={<Ideas />} />
                     <Route path="marketing" element={<Marketing />} />
-                    <Route path="/evento/:slug" element={<LandingPage />} />
                   </Routes>
                 </AdminLayout>
               </ProtectedRoute>
@@ -83,7 +83,7 @@ function App() {
           />
         </Routes>
         <CookieBanner />
-      </BrowserRouter>
+      </HashRouter>
     </ErrorBoundary>
   );
 }
