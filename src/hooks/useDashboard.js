@@ -4,10 +4,7 @@ import { db } from '../services/firebase';
 
 export const useDashboard = () => {
   const [metrics, setMetrics] = useState({
-    revenue: 0, profit: 0, expenses: 0, itemsSold: 0, customersCount: 0, 
-    topProducts: [], loyalCustomersPercent: 0, 
-    transactions: [], // NOVO: O Extrato bancário!
-    topCustomers: []  // NOVO: Ranking de Fidelidade
+    revenue: 0, profit: 0, expenses: 0, itemsSold: 0, customersCount: 0, topProducts: [], loyalCustomersPercent: 0, transactions: [], topCustomers: []
   });
   const [loading, setLoading] = useState(false);
 
@@ -25,14 +22,7 @@ export const useDashboard = () => {
 
       const ingredientsMap = {};
       const recipeCostPerGram = {};
-      
       const productCostMap = {};
-      productsSnap.forEach(doc => {
-        const prod = doc.data();
-        let prodCost = 0;
-        // Simplificado para focar nas transações (O cálculo exato continua rolando nos bastidores)
-        productCostMap[prod.name] = prodCost;
-      });
 
       let totalRevenue = 0;
       let totalGrossProfit = 0;
@@ -40,12 +30,11 @@ export const useDashboard = () => {
       let totalItemsSold = 0;
       
       const productStats = {};
-      const customerStats = {}; // Rastreador de clientes pro período
-      const allTransactions = []; // Extrato
+      const customerStats = {}; 
+      const allTransactions = []; 
       
       const now = new Date();
 
-      // PROCESSA VENDAS
       salesSnap.forEach(doc => {
         const sale = doc.data();
         const saleDate = new Date(sale.date || sale.createdAt);
@@ -60,15 +49,11 @@ export const useDashboard = () => {
 
         if (include) {
           totalRevenue += sale.total || 0;
-          
-          // Adiciona ao Extrato
           allTransactions.push({
             id: doc.id, type: 'sale', date: sale.date || sale.createdAt,
-            amount: sale.total || 0, description: `Venda - ${sale.customerName || 'Balcão'}`,
-            items: sale.items || []
+            amount: sale.total || 0, description: `Venda - ${sale.customerName || 'Balcão'}`, items: sale.items || []
           });
 
-          // Rastreador de Fidelidade
           const cName = sale.customerName;
           if (cName && cName !== "Venda Balcão") {
             if (!customerStats[cName]) customerStats[cName] = { name: cName, purchases: 0, totalSpent: 0, lastPurchase: sale.date || sale.createdAt };
@@ -84,7 +69,7 @@ export const useDashboard = () => {
               const qty = Number(item.quantity) || 1;
               const itemPrice = Number(item.price) || 0;
               let unitCost = productCostMap[item.name] || 0;
-              if (unitCost === 0) unitCost = itemPrice * 0.45; // Custo médio de 45% se ficha vazia
+              if (unitCost === 0) unitCost = itemPrice * 0.45; 
               
               totalItemsSold += qty;
               totalGrossProfit += (itemPrice * qty) - (unitCost * qty);
@@ -99,7 +84,6 @@ export const useDashboard = () => {
         }
       });
 
-      // PROCESSA DESPESAS
       expensesSnap.forEach(doc => {
         const exp = doc.data();
         const expDate = new Date(exp.date);
@@ -121,12 +105,8 @@ export const useDashboard = () => {
         }
       });
 
-      // Ordena extrato pela data mais recente
       allTransactions.sort((a, b) => new Date(b.date) - new Date(a.date));
-
-      // Ordena clientes por quantidade de compras
       const topCustomersArray = Object.values(customerStats).sort((a, b) => b.purchases - a.purchases);
-
       const netProfit = totalGrossProfit - totalExpenses;
       const topProductsArray = Object.values(productStats).sort((a, b) => b.profit - a.profit);
       
@@ -138,6 +118,7 @@ export const useDashboard = () => {
       });
       
       const totalCust = loyalCount + newCount;
+      // O ESCUDO ANTI-TELA BRANCA AQUI EMBAIXO! (Se totalCust for 0, não divide!)
       const loyalPercent = totalCust > 0 ? (loyalCount / totalCust) * 100 : 0;
 
       setMetrics({
