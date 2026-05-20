@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2 } from 'lucide-react';
+import { ShoppingBag, LayoutList, MessageSquareHeart, Gift, CalendarClock, Send, Zap, Instagram, MessageCircle, Mail, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront';
 import { useCartStore } from '../hooks/useCartStore';
 import { useOperations } from '../hooks/useOperations';
-import { useCMS } from '../hooks/useCMS'; // Trazendo os banners
+import { useCMS } from '../hooks/useCMS'; 
 import { ProductCard } from '../components/storefront/ProductCard';
 import { CartDrawer } from '../components/storefront/CartDrawer';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 
 export const Storefront = () => {
-  const navigate = useNavigate(); // O motor de teletransporte!
+  const navigate = useNavigate();
   const { products, loading, fetchActiveProducts, submitIdea } = useStorefront();
   const { pendingOrders, fetchPendingOrders } = useOperations();
-  const { banners, fetchBanners } = useCMS(); // Puxa os banners
+  const { banners, fetchBanners } = useCMS(); 
   const { items } = useCartStore();
   
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -29,11 +29,7 @@ export const Storefront = () => {
   const STORE_PHONE = "11952210115";
   const INSTAGRAM_HANDLE = "abdookies";
 
-  useEffect(() => { 
-    fetchActiveProducts(); 
-    fetchPendingOrders(); 
-    fetchBanners(); // Carrega os banners ao abrir a loja
-  }, [fetchActiveProducts, fetchPendingOrders, fetchBanners]);
+  useEffect(() => { fetchActiveProducts(); fetchPendingOrders(); fetchBanners(); }, [fetchActiveProducts, fetchPendingOrders, fetchBanners]);
 
   const totalItems = items.reduce((acc, item) => acc + item.quantity, 0);
 
@@ -72,13 +68,19 @@ export const Storefront = () => {
   };
   
   const todayStr = new Date().toISOString().split('T')[0];
+  
   const readyToGo = products.filter(p => {
     const availableStock = (p.stock || 0) - getReservedCount(p.name);
-    return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr);
+    return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr) && p.visible;
   });
-  const toOrder = products;
+  
+  const toOrder = products.filter(p => {
+    const availableStock = (p.stock || 0) - getReservedCount(p.name);
+    return (availableStock <= 0 || (p.nextBatchDate && p.nextBatchDate > todayStr)) && p.visible;
+  });
 
-  // Lógica do Carrossel Automático
+  const soldOut = products.filter(p => !p.visible);
+
   const activeBanners = banners.filter(b => b.visible);
   const [currentBanner, setCurrentBanner] = useState(0);
   useEffect(() => {
@@ -91,7 +93,9 @@ export const Storefront = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative">
       
       <div className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 pointer-events-none ${toastMessage ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
-        <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2"><CheckCircle2 size={18} /> {toastMessage}</div>
+        <div className="bg-green-600 text-white px-4 py-2 rounded-full shadow-xl font-bold text-sm flex items-center gap-2">
+          <CheckCircle2 size={18} /> {toastMessage}
+        </div>
       </div>
 
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
@@ -113,16 +117,22 @@ export const Storefront = () => {
         {activeTab === 'menu' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
             
-            {/* O CARROSSEL MÁGICO QUE TE LEVA PRA LANDING PAGE! */}
+            {/* O CARROSSEL COM FADE CRUZADO E ELEGANTE */}
             {activeBanners.length > 0 && (
               <div 
-                className="w-full overflow-hidden rounded-[2rem] shadow-xl relative cursor-pointer hover:shadow-2xl transition-shadow" 
+                className="w-full h-40 md:h-56 overflow-hidden rounded-[2rem] shadow-xl relative cursor-pointer hover:shadow-2xl transition-shadow bg-gray-100 dark:bg-gray-800" 
                 onClick={() => navigate(`/evento/${activeBanners[currentBanner].slug}`)}
               >
-                <div className="w-full transition-opacity duration-500 ease-in-out" dangerouslySetInnerHTML={{ __html: activeBanners[currentBanner].bannerCode }} />
+                {activeBanners.map((banner, i) => (
+                  <div 
+                    key={banner.id}
+                    className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-in-out ${i === currentBanner ? 'opacity-100 z-10' : 'opacity-0 z-0'}`}
+                    dangerouslySetInnerHTML={{ __html: banner.bannerCode }}
+                  />
+                ))}
                 {activeBanners.length > 1 && (
-                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2">
-                    {activeBanners.map((_, i) => <div key={i} className={`w-2 h-2 rounded-full transition-all ${i === currentBanner ? 'bg-white scale-125' : 'bg-white/50'}`} />)}
+                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 z-20">
+                    {activeBanners.map((_, i) => <div key={i} className={`w-2 h-2 rounded-full transition-all duration-300 ${i === currentBanner ? 'bg-white scale-125 shadow-md' : 'bg-white/50'}`} />)}
                   </div>
                 )}
               </div>
@@ -135,24 +145,35 @@ export const Storefront = () => {
                     <h2 className="text-2xl font-black mb-2 text-green-600 dark:text-green-500 flex items-center gap-2"><Zap size={24} /> Pronta Entrega</h2>
                     <p className="text-sm text-green-800/70 dark:text-green-400 mb-6">Poucas unidades disponíveis para hoje! Corra antes que acabe.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {readyToGo.map(p => { return <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true, availableStock: (p.stock || 0) - getReservedCount(p.name)}} /> })}
+                      {readyToGo.map(p => <ProductCard key={`ready-${p.id}`} product={{...p, isReadyToGo: true, availableStock: (p.stock || 0) - getReservedCount(p.name)}} />)}
                     </div>
                   </div>
                 )}
                 
-                <div>
-                  <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2"><CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio)</h2>
-                  <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para as próximas fornadas.</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {toOrder.map(p => { return <ProductCard key={`order-${p.id}`} product={{...p, availableStock: (p.stock || 0) - getReservedCount(p.name)}} /> })}
+                {toOrder.length > 0 && (
+                  <div>
+                    <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-white flex items-center gap-2"><CalendarClock size={24} className="text-brand-dark" /> Encomendar (Cardápio)</h2>
+                    <p className="text-sm text-gray-500 mb-6">Reserve seus cookies favoritos para as próximas fornadas.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {toOrder.map(p => <ProductCard key={`order-${p.id}`} product={{...p, availableStock: (p.stock || 0) - getReservedCount(p.name)}} />)}
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {soldOut.length > 0 && (
+                  <div className="pt-8 border-t border-gray-200 dark:border-gray-800 opacity-60">
+                    <h2 className="text-xl font-bold mb-2 text-gray-500 dark:text-gray-400 flex items-center gap-2"><AlertCircle size={20} /> Fora do Cardápio</h2>
+                    <p className="text-sm text-gray-400 mb-6">Estes sabores estão descansando e voltam em breve.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {soldOut.map(p => <ProductCard key={`soldout-${p.id}`} product={{...p, isSoldOut: true}} />)}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
         )}
 
-        {/* ... [O MURAL DA COMUNIDADE AQUI FICA IGUAL] ... */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
@@ -229,6 +250,13 @@ export const Storefront = () => {
               <a href={`https://wa.me/55${STORE_PHONE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-green-500 transition-colors w-max"><MessageCircle size={18} /> (11) 95221-0115</a>
               <a href={`https://instagram.com/${INSTAGRAM_HANDLE}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 transition-colors w-max"><Instagram size={18} /> @{INSTAGRAM_HANDLE}</a>
               <a href="mailto:o.abdookie@gmail.com" className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-blue-500 transition-colors w-max"><Mail size={18} /> o.abdookie@gmail.com</a>
+            </div>
+            <div className="flex flex-col gap-3">
+              <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Operação</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
+                <span>Retiradas na UNESP</span>
+                <span>Entregas (Bela Vista e Vila Alemã)</span>
+              </p>
             </div>
           </div>
           <div className="border-t border-gray-100 dark:border-gray-800 mt-8 pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-gray-400">
