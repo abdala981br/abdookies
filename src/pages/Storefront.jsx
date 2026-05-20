@@ -68,24 +68,25 @@ export const Storefront = () => {
   };
   
   const todayStr = new Date().toISOString().split('T')[0];
-  
   const readyToGo = products.filter(p => {
     const availableStock = (p.stock || 0) - getReservedCount(p.name);
     return availableStock > 0 && (!p.nextBatchDate || p.nextBatchDate <= todayStr) && p.visible;
   });
-  
   const toOrder = products.filter(p => {
     const availableStock = (p.stock || 0) - getReservedCount(p.name);
     return (availableStock <= 0 || (p.nextBatchDate && p.nextBatchDate > todayStr)) && p.visible;
   });
-
   const soldOut = products.filter(p => !p.visible);
 
+  // A LÓGICA DO CARROSSEL SUAVE E INTERATIVO
   const activeBanners = banners.filter(b => b.visible);
   const [currentBanner, setCurrentBanner] = useState(0);
+
   useEffect(() => {
     if (activeBanners.length <= 1) return;
-    const timer = setInterval(() => { setCurrentBanner(prev => (prev + 1) % activeBanners.length); }, 5000);
+    const timer = setInterval(() => { 
+      setCurrentBanner(prev => (prev + 1) % activeBanners.length); 
+    }, 6000); // Roda a cada 6 segundos pra dar tempo de ler
     return () => clearInterval(timer);
   }, [activeBanners.length]);
 
@@ -117,22 +118,32 @@ export const Storefront = () => {
         {activeTab === 'menu' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col gap-10">
             
-            {/* O CARROSSEL COM FADE CRUZADO E ELEGANTE */}
+            {/* O CARROSSEL (Livre de abas fantasmas e 100% interativo) */}
             {activeBanners.length > 0 && (
-              <div 
-                className="w-full h-40 md:h-56 overflow-hidden rounded-[2rem] shadow-xl relative cursor-pointer hover:shadow-2xl transition-shadow bg-gray-100 dark:bg-gray-800" 
-                onClick={() => navigate(`/evento/${activeBanners[currentBanner].slug}`)}
-              >
+              <div className="mb-6 w-full h-44 md:h-56 rounded-[2rem] shadow-lg relative overflow-hidden bg-gray-100 dark:bg-gray-800 isolate">
+                
+                {/* CAMADAS DO CARROSSEL */}
                 {activeBanners.map((banner, i) => (
                   <div 
                     key={banner.id}
-                    className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-in-out ${i === currentBanner ? 'opacity-100 z-10' : 'opacity-0 z-0'}`}
+                    // A MÁGICA DO FADE SUAVE ESTÁ AQUI (duration-1000 faz a transição em 1 segundo perfeito)
+                    className={`absolute inset-0 w-full h-full cursor-pointer transition-opacity duration-1000 ease-in-out flex flex-col ${i === currentBanner ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}
+                    onClick={() => navigate(`/evento/${banner.slug}`)}
                     dangerouslySetInnerHTML={{ __html: banner.bannerCode }}
                   />
                 ))}
+
+                {/* BOTÕES DE NAVEGAÇÃO (BOLINHAS CLICÁVEIS) */}
                 {activeBanners.length > 1 && (
-                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 z-20">
-                    {activeBanners.map((_, i) => <div key={i} className={`w-2 h-2 rounded-full transition-all duration-300 ${i === currentBanner ? 'bg-white scale-125 shadow-md' : 'bg-white/50'}`} />)}
+                  <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-3 z-20">
+                    {activeBanners.map((_, i) => (
+                      <button 
+                        key={i} 
+                        onClick={(e) => { e.stopPropagation(); setCurrentBanner(i); }} // Se clicar na bolinha, não abre a landing page, só muda o banner!
+                        className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${i === currentBanner ? 'bg-white scale-125 shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'bg-white/40 hover:bg-white/70'}`} 
+                        aria-label={`Ir para o banner ${i + 1}`}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
@@ -174,6 +185,7 @@ export const Storefront = () => {
           </div>
         )}
 
+        {/* ... [O RESTANTE DO ARQUIVO: MURAL E FOOTER] ... */}
         {activeTab === 'mural' && (
           <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="bg-brand-light/30 border-brand/20 dark:bg-brand-dark/20 dark:border-brand-dark/30 rounded-2xl">
@@ -226,7 +238,7 @@ export const Storefront = () => {
                     </label>
                   )}
 
-                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-50 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
+                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleIdeaSubmit(e); }} disabled={isSubmittingIdea} className="relative z-10 mt-2 h-14 text-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer w-full" style={{ WebkitTapHighlightColor: 'transparent' }}>
                     {isSubmittingIdea ? 'Enviando...' : 'Enviar para a Cozinha'}
                   </button>
                 </div>
@@ -254,8 +266,8 @@ export const Storefront = () => {
             <div className="flex flex-col gap-3">
               <h3 className="text-base font-bold text-gray-800 dark:text-white uppercase tracking-wider mb-1">Operação</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
-                <span>Retiradas na UNESP</span>
-                <span>Entregas (Bela Vista e Vila Alemã)</span>
+                <span>📍 Retiradas na UNESP</span>
+                <span>🛵 Entregas (Bela Vista e Vila Alemã)</span>
               </p>
             </div>
           </div>
