@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { collection, query, where, getDocs, doc, writeBatch, addDoc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, writeBatch, addDoc, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../services/firebase';
 
 export const useCustomers = () => {
@@ -56,7 +56,13 @@ export const useCustomers = () => {
 
     if (duplicateSnapshot.empty) {
       const batch = writeBatch(db);
-      batch.update(doc(db, `admins/${adminUid}/customers`, sourceId), { name: newNameSafe, referredBy: newReferredBySafe });
+      batch.update(doc(db, `admins/${adminUid}/customers`, sourceId), { 
+        name: newNameSafe, 
+        referredBy: newReferredBySafe,
+        purchases: Number(newData.purchases) || sourceDoc.purchases || 0,
+        totalSpent: Number(newData.totalSpent) || sourceDoc.totalSpent || 0,
+        lastPurchase: newData.lastPurchase || sourceDoc.lastPurchase || ''
+      });
       await updateReferrals(oldName, newNameSafe, batch);
       await batch.commit();
       await fetchCustomers();
@@ -65,14 +71,19 @@ export const useCustomers = () => {
 
     const targetDoc = duplicateSnapshot.docs[0];
     if (sourceId === targetDoc.id) {
-      await updateDoc(doc(db, `admins/${adminUid}/customers`, sourceId), { referredBy: newReferredBySafe });
+      await updateDoc(doc(db, `admins/${adminUid}/customers`, sourceId), { 
+        referredBy: newReferredBySafe,
+        purchases: Number(newData.purchases) || sourceDoc.purchases || 0,
+        totalSpent: Number(newData.totalSpent) || sourceDoc.totalSpent || 0,
+        lastPurchase: newData.lastPurchase || sourceDoc.lastPurchase || '' 
+      });
       await fetchCustomers();
       return { merged: false };
     }
 
     const batch = writeBatch(db);
-    const newTotalPurchases = (targetDoc.data().purchases || 0) + (sourceDoc.purchases || 0);
-    const newTotalSpent = (targetDoc.data().totalSpent || 0) + (sourceDoc.totalSpent || 0);
+    const newTotalPurchases = (targetDoc.data().purchases || 0) + (Number(newData.purchases) || sourceDoc.purchases || 0);
+    const newTotalSpent = (targetDoc.data().totalSpent || 0) + (Number(newData.totalSpent) || sourceDoc.totalSpent || 0);
     
     const targetCookies = targetDoc.data().favoriteCookies || {};
     const sourceCookies = sourceDoc.favoriteCookies || {};
@@ -84,8 +95,12 @@ export const useCustomers = () => {
     const mergedDays = { ...targetDays };
     Object.keys(sourceDays).forEach(k => { mergedDays[k] = (mergedDays[k] || 0) + sourceDays[k]; });
 
+    const date1 = targetDoc.data().lastPurchase || '';
+    const date2 = newData.lastPurchase || sourceDoc.lastPurchase || '';
+    const newestDate = date1 > date2 ? date1 : date2;
+
     batch.update(targetDoc.ref, { 
-      purchases: newTotalPurchases, totalSpent: newTotalSpent, 
+      purchases: newTotalPurchases, totalSpent: newTotalSpent, lastPurchase: newestDate,
       favoriteCookies: mergedCookies, favoriteDays: mergedDays,
       referredBy: newReferredBySafe || targetDoc.data().referredBy || '' 
     });
@@ -99,7 +114,7 @@ export const useCustomers = () => {
   };
 
   const trackCustomerPurchase = async (customerName, referredBy = '', orderData = null) => {
-    if (!adminUid || !customerName) return;
+    if (!adminUid || !customerName || customerName === 'Venda Balcão') return;
     const customersRef = collection(db, `admins/${adminUid}/customers`);
     const q = query(customersRef, where("name", "==", customerName.trim()));
     const snapshot = await getDocs(q);
@@ -107,13 +122,15 @@ export const useCustomers = () => {
     let addedSpent = 0;
     let newItems = {};
     let dayOfWeek = null;
+    let saleDateStr = new Date().toISOString().split('T')[0];
     
     if (orderData) {
       addedSpent = orderData.total || 0;
       if (orderData.date) {
+        saleDateStr = orderData.date;
         const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
         const dateObj = new Date(orderData.date);
-        dateObj.setMinutes(dateObj.getMinutes() + dateObj.getTimezoneOffset()); 
+        dateObj.setMinutes(dateObj.getMinutes() + dateObj.getTimezoneOffset());
         dayOfWeek = days[dateObj.getDay()];
       }
       if (orderData.items) {
@@ -125,49 +142,83 @@ export const useCustomers = () => {
       const favDays = dayOfWeek ? { [dayOfWeek]: 1 } : {};
       await addDoc(customersRef, { 
         name: customerName.trim(), referredBy: referredBy.trim(), 
-        purchases: 1, totalSpent: addedSpent, 
-        favoriteCookies: newItems, favoriteDays: favDays,
-        createdAt: new Date().toISOString()
+        purchases: 1, totalSpent: addedSpent, lastPurchase: saleDateStr,
+        favoriteCookies: newItems, favoriteDays: favDays, createdAt: new Date().toISOString()
       });
     } else {
       const existingDoc = snapshot.docs[0];
       const data = existingDoc.data();
       
       const updatedCookies = { ...(data.favoriteCookies || {}) };
-      Object.keys(newItems).forEach(cookie => {
-        updatedCookies[cookie] = (updatedCookies[cookie] || 0) + newItems[cookie];
-      });
+      Object.keys(newItems).forEach(cookie => { updatedCookies[cookie] = (updatedCookies[cookie] || 0) + newItems[cookie]; });
 
       const updatedDays = { ...(data.favoriteDays || {}) };
-      if (dayOfWeek) {
-        updatedDays[dayOfWeek] = (updatedDays[dayOfWeek] || 0) + 1;
-      }
+      if (dayOfWeek) updatedDays[dayOfWeek] = (updatedDays[dayOfWeek] || 0) + 1;
+
+      const currentLastPurchase = data.lastPurchase || '';
+      const newLastPurchase = saleDateStr > currentLastPurchase ? saleDateStr : currentLastPurchase;
 
       await updateDoc(existingDoc.ref, { 
-        purchases: (data.purchases || 0) + 1,
-        totalSpent: (data.totalSpent || 0) + addedSpent,
-        favoriteCookies: updatedCookies,
-        favoriteDays: updatedDays
+        purchases: (data.purchases || 0) + 1, totalSpent: (data.totalSpent || 0) + addedSpent,
+        lastPurchase: newLastPurchase,
+        favoriteCookies: updatedCookies, favoriteDays: updatedDays
       });
     }
   };
 
-  // A FUNÇÃO NOVA QUE FALTAVA (O DOSSIÊ DO CLIENTE!)
   const fetchCustomerDossier = async (customerName) => {
     if (!adminUid || !customerName) return null;
     try {
-      // Puxa o histórico de compras desse cliente
       const salesQ = query(collection(db, `admins/${adminUid}/sales`), where("customerName", "==", customerName));
       const salesSnap = await getDocs(salesQ);
-      const history = salesSnap.docs.map(doc => doc.data()).sort((a,b) => b.date.localeCompare(a.date));
+      const history = salesSnap.docs.map(doc => doc.data()).sort((a,b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt));
       
-      // Puxa as ideias desse cliente
       const ideasSnap = await getDocs(collection(db, `admins/${adminUid}/ideas`));
       const myIdeas = ideasSnap.docs.map(doc => doc.data()).filter(idea => idea.name && idea.name.includes(customerName));
 
       return { history, myIdeas };
     } catch (error) { return { history: [], myIdeas: [] }; }
   };
+  
+  const injectLegacyData = async (rawText) => {
+    if (!adminUid || !rawText) return { success: false, msg: "Texto vazio." };
+    setLoading(true);
+    
+    try {
+      const lines = rawText.split('\n');
+      let successCount = 0;
 
-  return { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, trackCustomerPurchase, fetchCustomerDossier };
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const [name, valStr, date] = line.split(';');
+        if (!name || !valStr || !date) continue;
+
+        const val = Number(valStr);
+
+        // 1. Cria a venda retroativa no histórico de vendas (para o Extrato do Dashboard ler)
+        await addDoc(collection(db, `admins/${adminUid}/sales`), {
+          customerName: name.trim(),
+          date: date.trim(),
+          createdAt: date.trim(), 
+          total: val,
+          type: 'imported_legacy',
+          items: [{ name: "Importado (Antigo)", price: val, quantity: 1 }]
+        });
+
+        // 2. Aciona o rastreador de clientes para criar o perfil do cliente e somar o LTV
+        await trackCustomerPurchase(name.trim(), '', { total: val, date: date.trim(), items: [] });
+        successCount++;
+      }
+      
+      await fetchCustomers();
+      return { success: true, count: successCount };
+    } catch (error) {
+      console.error(error);
+      return { success: false, msg: "Erro ao processar o texto. Verifique o formato." };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, trackCustomerPurchase, fetchCustomerDossier, injectLegacyData };
 };
