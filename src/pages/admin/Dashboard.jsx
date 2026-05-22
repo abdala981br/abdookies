@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom'; 
-import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, TrendingDown, Check, Edit2, Crown, AlertOctagon, Pin, Clock, AlertTriangle, Receipt, FileText, ArrowUpRight, ArrowDownRight, ExternalLink, Award, PackageSearch } from 'lucide-react';
+import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, TrendingDown, Check, Edit2, Crown, AlertOctagon, Pin, Clock, AlertTriangle, Receipt, FileText, ArrowUpRight, ArrowDownRight, ExternalLink, Award, UserPlus, HeartHandshake } from 'lucide-react';
 import { collection, getDocs, deleteDoc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useDashboard } from '../../hooks/useDashboard';
@@ -10,13 +10,11 @@ import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 
-// FUNÇÃO DE BLINDAGEM DE DATAS! Evita que objetos antigos quebrem o .split()
 const safeFormatDate = (dateData) => {
   if (!dateData) return '-';
   if (typeof dateData === 'string') {
     return dateData.split('T')[0].split('-').reverse().join('/');
   }
-  // Se for um Timestamp do Firebase das versões velhas
   if (dateData.toDate) {
     const d = dateData.toDate();
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -37,10 +35,7 @@ export const Dashboard = () => {
   });
   
   const [isResetting, setIsResetting] = useState(false);
-  
   const [isStatementOpen, setIsStatementOpen] = useState(false);
-  const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false); 
-  const [isItemsOpen, setIsItemsOpen] = useState(false);
 
   const todayStr = new Date().toISOString().split('T')[0];
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', date: todayStr });
@@ -152,45 +147,53 @@ export const Dashboard = () => {
           </Card>
         </button>
 
-        <button onClick={() => setIsItemsOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
-          <Card className="flex flex-col justify-between p-5 border-t-4 border-orange-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
-            <div className="flex items-center gap-3 mb-2"><Cookie size={20} className="text-orange-500" /><p className="text-sm font-bold text-gray-500">Itens Vendidos</p></div>
-            <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.itemsSold} un.</p>
-            <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><PackageSearch size={10}/> Ver Composição</p>
-          </Card>
-        </button>
+        <Card className="flex flex-col justify-between p-5 border-t-4 border-orange-500">
+          <div className="flex items-center gap-3 mb-2"><Cookie size={20} className="text-orange-500" /><p className="text-sm font-bold text-gray-500">Itens Vendidos</p></div>
+          <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.itemsSold} un.</p>
+        </Card>
 
-        <button onClick={() => setIsLoyaltyOpen(true)} className="text-left hover:scale-[1.02] transition-transform">
-          <Card className="flex flex-col justify-between p-5 border-t-4 border-blue-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
-            <div className="flex items-center gap-3 mb-2"><Users size={20} className="text-blue-600" /><p className="text-sm font-bold text-gray-500">Fidelidade Total</p></div>
-            <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.loyalCustomersPercent.toFixed(0)}%</p>
-            <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1"><ExternalLink size={10}/> Ver Ranking Clientes</p>
+        {/* NOVO CARD: COM NÚMEROS BRUTOS DE CLIENTES */}
+        <button onClick={() => navigate('/admin/customers')} className="text-left hover:scale-[1.02] transition-transform">
+          <Card className="flex flex-col justify-between p-5 border-t-4 border-purple-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
+            <div className="flex items-center gap-3 mb-2"><Users size={20} className="text-purple-600" /><p className="text-sm font-bold text-gray-500">Compradores Ativos</p></div>
+            <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.customersCount} Pessoas</p>
+            <div className="flex gap-3 text-[10px] mt-2 font-bold uppercase tracking-wider">
+              <span className="text-brand-dark flex items-center gap-1"><UserPlus size={12}/> {Math.ceil(metrics.customersCount * (1 - metrics.loyalCustomersPercent / 100))} Novos</span>
+              <span className="text-purple-600 flex items-center gap-1"><HeartHandshake size={12}/> {Math.floor(metrics.customersCount * (metrics.loyalCustomersPercent / 100))} Fiéis</span>
+            </div>
           </Card>
         </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
         <div className="lg:col-span-2 flex flex-col gap-6">
           <Card className="bg-red-50/50 dark:bg-red-900/10 border-red-100 dark:border-red-900/30">
-            <h3 className="text-lg font-bold text-red-800 dark:text-red-400 flex items-center gap-2 mb-4"><Receipt size={20} /> Lançar Despesa Extra</h3>
-            <p className="text-xs text-red-600/70 dark:text-red-400/70 mb-4 italic">Não lance o valor das massas aqui (o sistema já desconta elas sozinho na venda). Lance apenas caixinhas, adesivos, fitas, gasolina e gastos não previstos na receita!</p>
+            <h3 className="text-lg font-bold text-red-800 dark:text-red-400 flex items-center gap-2 mb-4">
+              <Receipt size={20} /> Lançar Despesa Extra
+            </h3>
+            <p className="text-xs text-red-600/70 dark:text-red-400/70 mb-4 italic">
+              Não lance o valor das massas aqui (o sistema já desconta elas sozinho na venda). Lance apenas caixinhas, adesivos, fitas, gasolina e gastos não previstos na receita!
+            </p>
             <form onSubmit={handleAddExpense} className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1"><Input required type="text" placeholder="Descrição (Ex: 100 Caixinhas)" value={expenseForm.description} onChange={e => setExpenseForm({...expenseForm, description: e.target.value})} className="bg-white dark:bg-gray-800 text-sm" /></div>
               <div className="w-full sm:w-32"><Input required type="number" step="0.01" placeholder="R$ Valor" value={expenseForm.amount} onChange={e => setExpenseForm({...expenseForm, amount: e.target.value})} className="bg-white dark:bg-gray-800 text-sm" /></div>
               <div className="w-full sm:w-40"><Input required type="date" value={expenseForm.date} onChange={e => setExpenseForm({...expenseForm, date: e.target.value})} className="bg-white dark:bg-gray-800 text-xs" /></div>
-              <Button type="submit" disabled={isAddingExpense} className="bg-red-600 hover:bg-red-700 h-[42px] mt-1 sm:mt-0">Descontar do Lucro</Button>
+              <Button type="submit" disabled={isAddingExpense} className="bg-red-600 hover:bg-red-700 h-[42px] mt-1 sm:mt-0">
+                {isAddingExpense ? '...' : 'Descontar do Lucro'}
+              </Button>
             </form>
           </Card>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card>
+            <Card className="flex flex-col">
               <h3 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-6"><Crown className="text-brand" /> Produtos Campeões</h3>
-              <div className="flex flex-col gap-4">
-                {metrics.topProducts.length === 0 ? <p className="text-gray-500">Nenhuma venda registrada.</p> : 
-                  metrics.topProducts.slice(0, 4).map((prod, index) => (
-                    <div key={index} className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3 last:border-0">
-                      <div className="flex items-center gap-4">
-                        <div className="w-8 h-8 rounded-full bg-brand/20 text-brand-dark flex items-center justify-center font-black">{index + 1}º</div>
+              <div className="flex flex-col gap-4 flex-1">
+                {metrics.topProducts.length === 0 ? <p className="text-xs text-gray-500">Nenhuma venda registrada.</p> : 
+                  metrics.topProducts.slice(0, 3).map((prod, index) => (
+                    <div key={index} className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-2 last:border-0">
+                      <div className="flex items-center gap-3">
+                        <div className="w-6 h-6 rounded-full bg-brand/20 text-brand-dark flex items-center justify-center font-black text-xs">{index + 1}º</div>
                         <div><p className="font-bold text-sm text-gray-800 dark:text-white">{prod.name}</p></div>
                       </div>
                       <div className="text-right"><p className="font-black text-green-600 dark:text-green-400 text-sm">R$ {prod.profit.toFixed(2)}</p></div>
@@ -199,26 +202,47 @@ export const Dashboard = () => {
               </div>
             </Card>
 
-            <Card>
-               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-lg font-bold text-gray-800 dark:text-white">Metas & Ritmo</h3>
-                {isEditingGoals ? <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-2 py-1 rounded"><Check size={16} /></button> : <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand"><Edit2 size={16} /></button>}
+            {/* O NOVO RANKING DIRETO NO DASHBOARD! */}
+            <Card className="flex flex-col">
+              <h3 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-6"><Award className="text-blue-500" /> Melhores Clientes (LTV)</h3>
+              <div className="flex flex-col gap-4 flex-1">
+                {metrics.topCustomers?.length === 0 ? <p className="text-xs text-gray-500">Nenhum cliente ativo.</p> : 
+                  metrics.topCustomers?.slice(0, 3).map((c, index) => (
+                    <div key={index} className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-2 last:border-0">
+                      <div className="flex items-center gap-3 cursor-pointer group" onClick={() => navigate(`/admin/customers?dossier=${encodeURIComponent(c.name)}`)}>
+                        <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-xs group-hover:bg-blue-600 group-hover:text-white transition-colors">{index + 1}º</div>
+                        <div>
+                          <p className="font-bold text-sm text-gray-800 dark:text-white group-hover:underline truncate max-w-[120px]">{c.name}</p>
+                          <p className="text-[10px] text-gray-500">{c.purchases} compras</p>
+                        </div>
+                      </div>
+                      <div className="text-right"><p className="font-black text-brand-dark text-sm">R$ {c.totalSpent.toFixed(2)}</p></div>
+                    </div>
+                  ))}
               </div>
-              <div className="mb-6">
-                 <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Diária {isEditingGoals && <input type="number" className="border ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span><span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span></div>
-                 <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-brand rounded-full transition-all" style={{width:`${salesPercentDaily}%`}}></div></div>
-              </div>
-              <div className="mb-6">
-                 <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Semanal {isEditingGoals && <input type="number" className="border ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span><span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span></div>
-                 <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-blue-500 rounded-full transition-all" style={{width:`${salesPercentWeekly}%`}}></div></div>
-              </div>
-              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
-                <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
-                <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
-                <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo atual se mantiver.</p>
-              </div>
+              <button onClick={() => navigate('/admin/customers')} className="mt-4 text-xs font-bold text-blue-500 hover:text-blue-700 text-center w-full">Ver lista completa →</button>
             </Card>
           </div>
+
+          <Card>
+             <div className="flex justify-between items-center mb-6">
+              <h3 className="text-lg font-bold text-gray-800 dark:text-white">Metas & Ritmo</h3>
+              {isEditingGoals ? <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-2 py-1 rounded"><Check size={16} /></button> : <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand"><Edit2 size={16} /></button>}
+            </div>
+            <div className="mb-6">
+               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Diária {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span><span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span></div>
+               <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-brand rounded-full transition-all" style={{width:`${salesPercentDaily}%`}}></div></div>
+            </div>
+            <div className="mb-6">
+               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Semanal {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span><span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span></div>
+               <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-blue-500 rounded-full transition-all" style={{width:`${salesPercentWeekly}%`}}></div></div>
+            </div>
+            <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
+              <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
+              <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
+              <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo de vendas atual for mantido pelas próximas 4 semanas.</p>
+            </div>
+          </Card>
         </div>
 
         <div className="flex flex-col gap-6">
@@ -254,7 +278,9 @@ export const Dashboard = () => {
           </Card>
 
           <div className="border-t border-red-200 dark:border-red-900/30 pt-6 flex justify-center">
-            <button onClick={handleFactoryReset} disabled={isResetting} className="flex items-center gap-2 text-xs font-bold text-red-500 hover:text-red-700 transition opacity-50 hover:opacity-100"><AlertOctagon size={14} /> {isResetting ? 'Limpando banco...' : 'Factory Reset (Limpar Vendas/Estoque)'}</button>
+            <button onClick={handleFactoryReset} disabled={isResetting} className="flex items-center gap-2 text-xs font-bold text-red-500 hover:text-red-700 transition opacity-50 hover:opacity-100">
+              <AlertOctagon size={14} /> {isResetting ? 'Limpando banco...' : 'Factory Reset (Limpar Vendas/Estoque)'}
+            </button>
           </div>
         </div>
       </div>
@@ -291,65 +317,6 @@ export const Dashboard = () => {
           </div>
         </div>
       </Modal>
-
-      <Modal isOpen={isItemsOpen} onClose={() => setIsItemsOpen(false)} title={`Composição de Vendas (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
-        <div className="flex flex-col gap-4">
-          <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-xl flex justify-between items-center mb-2 border border-orange-200 dark:border-orange-800/50">
-            <span className="font-bold text-orange-900 dark:text-orange-100">Total de Produtos Vendidos</span>
-            <span className="text-2xl font-black text-orange-600 dark:text-orange-400">{metrics.itemsSold} un.</span>
-          </div>
-          <h3 className="font-bold text-gray-800 dark:text-white mt-2 border-b dark:border-gray-700 pb-2">Destrinchando os {metrics.itemsSold} itens:</h3>
-          <div className="flex flex-col gap-2 max-h-[400px] overflow-y-auto pr-2">
-            {metrics.topProducts?.length === 0 ? <p className="text-sm text-gray-500">Nenhum cookie vendido no período.</p> : 
-              metrics.topProducts?.map((prod, idx) => (
-                <div key={idx} className="flex justify-between items-center bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
-                  <div className="flex items-center gap-3">
-                    <Cookie size={16} className="text-orange-400"/>
-                    <span className="font-bold text-sm text-gray-800 dark:text-white">{prod.name}</span>
-                  </div>
-                  <span className="font-black text-brand-dark text-lg">{prod.units}x</span>
-                </div>
-              ))
-            }
-          </div>
-        </div>
-      </Modal>
-
-      <Modal isOpen={isLoyaltyOpen} onClose={() => setIsLoyaltyOpen(false)} title={`Inteligência de Clientes (${timeFilter === 'month' ? 'Este Mês' : timeFilter === '7days' ? '7 Dias' : 'Tudo'})`}>
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-            <h3 className="font-bold text-gray-700 dark:text-gray-300 text-sm">Composição da Base</h3>
-            <div className="flex justify-between text-xs font-bold mb-1">
-              <span className="text-blue-600">{metrics.loyalCustomersPercent.toFixed(0)}% Recorrentes</span>
-              <span className="text-brand-dark">{100 - metrics.loyalCustomersPercent.toFixed(0)}% Novos</span>
-            </div>
-            <div className="w-full h-4 rounded-full overflow-hidden flex">
-              <div className="h-full bg-blue-500 transition-all" style={{width: `${metrics.loyalCustomersPercent}%`}}></div>
-              <div className="h-full bg-brand transition-all" style={{width: `${100 - metrics.loyalCustomersPercent}%`}}></div>
-            </div>
-          </div>
-          <div>
-            <h3 className="font-bold text-gray-800 dark:text-white mb-3 border-b dark:border-gray-700 pb-2 flex items-center gap-2"><Award size={18} className="text-brand-dark"/> Ranking: Top Clientes (Fiéis)</h3>
-            <div className="flex flex-col gap-3 max-h-[300px] overflow-y-auto pr-2">
-              {metrics.topCustomers?.length === 0 ? <p className="text-sm text-gray-500">Nenhum cliente ativo.</p> : 
-                metrics.topCustomers?.map((c, i) => (
-                  <div key={i} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-3 rounded-lg flex justify-between items-center shadow-sm">
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-2"><span className="w-5 h-5 bg-brand-light/30 text-brand-dark flex items-center justify-center rounded-full text-[10px] font-black">{i + 1}º</span><span className="font-bold text-sm text-gray-800 dark:text-white">{c.name}</span></div>
-                      <div className="pl-7 mt-1 flex gap-3 text-[10px] text-gray-500"><span>{c.purchases} Pedidos</span><span>Último: {safeFormatDate(c.lastPurchase)}</span></div>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="font-black text-green-600 dark:text-green-500 text-sm">LTV: R$ {c.totalSpent.toFixed(2)}</span>
-                      <button onClick={() => navigate(`/admin/customers?dossier=${encodeURIComponent(c.name)}`)} className="text-[10px] bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 text-blue-600 px-2 py-1 rounded font-bold transition-colors">Ver Perfil</button>
-                    </div>
-                  </div>
-                ))
-              }
-            </div>
-          </div>
-        </div>
-      </Modal>
-
     </div>
   );
 };
