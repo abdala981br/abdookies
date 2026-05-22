@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom'; 
-import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, CalendarDays, History, Lightbulb, MessageSquare } from 'lucide-react';
+import { Users, UserPlus, GitMerge, Trash2, Award, Network, ArrowDownAZ, ArrowUpAZ, Activity, ShoppingCart, DollarSign, Cookie, CalendarDays, History, Lightbulb, Database } from 'lucide-react';
 import { useCustomers } from '../../hooks/useCustomers';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -30,23 +30,24 @@ const NetworkTree = ({ customerName, customers, level = 0 }) => {
 export const Customers = () => {
   const location = useLocation(); 
   const navigate = useNavigate();
-  const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, fetchCustomerDossier } = useCustomers();
+  const { customers, loading, fetchCustomers, addCustomer, deleteCustomer, updateOrMergeCustomer, fetchCustomerDossier, injectLegacyData } = useCustomers();
   
   const [activeTab, setActiveTab] = useState('list');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [sortType, setSortType] = useState('name_asc');
 
-  // FORMULÁRIO COM OS CAMPOS DE HISTÓRICO MANUAL
-  const [formData, setFormData] = useState({ 
-    name: '', phone: '', referredBy: '', 
-    purchases: '', totalSpent: '', lastPurchase: '' 
-  });
+  const [formData, setFormData] = useState({ name: '', phone: '', referredBy: '', purchases: '', totalSpent: '', lastPurchase: '' });
 
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [activeDossier, setActiveDossier] = useState(null);
   const [dossierData, setDossierData] = useState({ history: [], myIdeas: [] });
   const [dossierLoading, setDossierLoading] = useState(false);
+
+  // ESTADOS DA INJEÇÃO DE DADOS
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
@@ -70,15 +71,11 @@ export const Customers = () => {
     }
   }, [customers, location.search]);
 
-  // ABRIR O MODAL: Carrega os dados antigos se for editar, ou zera tudo se for novo
   const handleOpenModal = (customer = null) => {
     if (customer) { 
       setFormData({ 
-        name: customer.name || '', 
-        phone: customer.phone || '', 
-        referredBy: customer.referredBy || '',
-        purchases: customer.purchases || 0,
-        totalSpent: customer.totalSpent ? customer.totalSpent.toFixed(2) : '0.00',
+        name: customer.name || '', phone: customer.phone || '', referredBy: customer.referredBy || '',
+        purchases: customer.purchases || 0, totalSpent: customer.totalSpent ? customer.totalSpent.toFixed(2) : '0.00',
         lastPurchase: customer.lastPurchase ? customer.lastPurchase.split('T')[0] : ''
       }); 
       setEditingCustomer(customer); 
@@ -91,17 +88,29 @@ export const Customers = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // Tratando os números
     const dataToSave = {
       ...formData,
       purchases: Number(formData.purchases) || 0,
       totalSpent: Number(String(formData.totalSpent).replace(',', '.')) || 0,
     };
-
     if (editingCustomer) await updateOrMergeCustomer(editingCustomer.id, dataToSave);
     else await addCustomer(dataToSave);
     setIsModalOpen(false);
+  };
+
+  const handleRunImport = async () => {
+    if (!importText.trim()) return alert("Cole o texto na caixa!");
+    setIsImporting(true);
+    const res = await injectLegacyData(importText);
+    setIsImporting(false);
+    
+    if (res.success) {
+      alert(`✅ Sucesso! Foram processadas ${res.count} vendas retroativas.`);
+      setIsImportModalOpen(false);
+      setImportText('');
+    } else {
+      alert(res.msg);
+    }
   };
 
   const getReferralsCount = (name) => {
@@ -127,7 +136,6 @@ export const Customers = () => {
 
   const rootCustomers = sortedCustomers.filter(c => !c.referredBy || c.referredBy.trim() === '');
 
-  // Evita erro no split da data da tabela
   const safeFormatDate = (dateString) => {
     if (!dateString) return '-';
     if (dateString.includes('T')) return dateString.split('T')[0].split('-').reverse().join('/');
@@ -141,7 +149,11 @@ export const Customers = () => {
 
       <div className="flex justify-between items-center">
         <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><Users /> Clientes & Rede MLM</h1></div>
-        <Button onClick={() => handleOpenModal()}><UserPlus size={20} className="mr-1 hidden sm:block"/> Novo Cliente</Button>
+        <div className="flex gap-2">
+          {/* BOTÃO PARA ABRIR O INJETOR (Sempre visível para você usar quando quiser) */}
+          <Button onClick={() => setIsImportModalOpen(true)} className="bg-blue-600 hover:bg-blue-700 hidden md:flex"><Database size={20} className="mr-1"/> Injetar Legado</Button>
+          <Button onClick={() => handleOpenModal()}><UserPlus size={20} className="mr-1 hidden sm:block"/> Novo Cliente</Button>
+        </div>
       </div>
 
       <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 overflow-x-auto pb-1">
@@ -278,7 +290,7 @@ export const Customers = () => {
         )}
       </Modal>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Cadastro e Histórico Manual">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Editar Cliente / Histórico">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input required label="Nome Completo" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
           
@@ -289,7 +301,7 @@ export const Customers = () => {
 
           <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
             <h3 className="text-sm font-bold text-brand-dark mb-3">Histórico Pregresso (Opcional)</h3>
-            <p className="text-xs text-gray-500 mb-4">Se este cliente já comprava com você antes do sistema, adicione os valores antigos dele aqui para atualizar o LTV e Fidelidade.</p>
+            <p className="text-xs text-gray-500 mb-4">Se este cliente já comprava com você antes do sistema, adicione os valores antigos dele aqui para atualizar o LTV.</p>
             
             <div className="grid grid-cols-2 gap-4 mb-4">
               <Input type="number" label="Qtd de Compras" placeholder="Ex: 5" value={formData.purchases} onChange={e => setFormData({...formData, purchases: e.target.value})} />
@@ -300,6 +312,23 @@ export const Customers = () => {
 
           <Button type="submit" className="mt-2 h-12 shadow-lg">Salvar Dados</Button>
         </form>
+      </Modal>
+
+      {/* O NOVO MODAL DE INJEÇÃO MÁGICA */}
+      <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title="Injetar Dados Antigos">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">Cole a lista no formato exato: <b>Nome;Valor;Data(YYYY-MM-DD)</b>, pulando linha a cada venda.</p>
+          <textarea 
+            rows={10} 
+            className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white outline-none focus:border-brand font-mono text-xs" 
+            placeholder={`Maria;15.00;2024-05-10\nJoão;10.00;2024-05-11`}
+            value={importText}
+            onChange={e => setImportText(e.target.value)}
+          />
+          <Button onClick={handleRunImport} disabled={isImporting} className="bg-purple-600 hover:bg-purple-700 h-12">
+            {isImporting ? 'Injetando no Banco de Dados...' : '🚀 Executar Injeção'}
+          </Button>
+        </div>
       </Modal>
     </div>
   );
