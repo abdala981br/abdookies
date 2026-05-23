@@ -3,7 +3,6 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../services/firebase';
 
 export const useDashboard = () => {
-  // A "CAMA" PREPARADA PARA TODOS OS DADOS (Evita o erro Undefined!)
   const [metrics, setMetrics] = useState({
     revenue: 0, 
     profit: 0, 
@@ -14,24 +13,25 @@ export const useDashboard = () => {
     loyalCustomersPercent: 0, 
     transactions: [], 
     topCustomers: [],
-    loyaltyStats: { newCustPercent: 0, loyalPercent: 0, superLoyalPercent: 0 } // A barra de 3 cores não vai mais quebrar!
+    loyaltyStats: { newCustPercent: 0, loyalPercent: 0, superLoyalPercent: 0 } 
   });
   
   const [loading, setLoading] = useState(false);
-
-  // SEU UID AQUI:
   const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
   const fetchMetrics = useCallback(async (timeFilter = 'month') => {
     if (!adminUid) return;
     setLoading(true);
     try {
+      // 1. PUXA TODAS AS TABELAS DO FIREBASE
       const salesSnap = await getDocs(collection(db, `admins/${adminUid}/sales`));
       const customersSnap = await getDocs(collection(db, `admins/${adminUid}/customers`));
       const productsSnap = await getDocs(collection(db, `admins/${adminUid}/products`));
       const recipesSnap = await getDocs(collection(db, `admins/${adminUid}/baseRecipes`));
+      const ingredientsSnap = await getDocs(collection(db, `admins/${adminUid}/ingredients`));
       const expensesSnap = await getDocs(collection(db, `admins/${adminUid}/expenses`));
 
+      // 2. MAPEA CUSTOS DOS INGREDIENTES E RECEITAS
       const ingredientsMap = {};
       ingredientsSnap.forEach(doc => { ingredientsMap[doc.id] = doc.data(); });
 
@@ -72,6 +72,7 @@ export const useDashboard = () => {
         productCostMap[prod.name] = prodCost;
       });
 
+      // 3. VARIÁVEIS ACUMULADORAS PARA OS GRÁFICOS
       let totalRevenue = 0;
       let totalGrossProfit = 0;
       let totalExpenses = 0;
@@ -83,6 +84,7 @@ export const useDashboard = () => {
       
       const now = new Date();
 
+      // 4. PROCESSA VENDAS (E Aplica o Filtro de Tempo)
       salesSnap.forEach(doc => {
         const sale = doc.data();
         const saleDate = new Date(sale.date || sale.createdAt);
@@ -137,6 +139,7 @@ export const useDashboard = () => {
         }
       });
 
+      // 5. PROCESSA DESPESAS (E Aplica o Filtro)
       expensesSnap.forEach(doc => {
         const exp = doc.data();
         const expDate = new Date(exp.date);
@@ -163,6 +166,7 @@ export const useDashboard = () => {
       const netProfit = totalGrossProfit - totalExpenses;
       const topProductsArray = Object.values(productStats).sort((a, b) => b.profit - a.profit);
       
+      // 6. PROCESSA FIDELIDADE
       let newCount = 0;
       let loyalCount = 0;
       let superLoyalCount = 0;
@@ -179,6 +183,7 @@ export const useDashboard = () => {
       const loyalPercent = totalCust > 0 ? (loyalCount / totalCust) * 100 : 0;
       const superLoyalPercent = totalCust > 0 ? (superLoyalCount / totalCust) * 100 : 0;
 
+      // 7. ENTREGA PRO DASHBOARD
       setMetrics({
         revenue: totalRevenue, 
         profit: netProfit, 
@@ -191,7 +196,7 @@ export const useDashboard = () => {
         topCustomers: topCustomersArray,
         loyalCustomersPercent: totalCust > 0 ? ((loyalCount + superLoyalCount) / totalCust) * 100 : 0
       });
-    } catch (error) { console.error(error); } 
+    } catch (error) { console.error("Erro no fetchMetrics:", error); } 
     finally { setLoading(false); }
   }, []);
 
