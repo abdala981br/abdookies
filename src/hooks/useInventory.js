@@ -1,16 +1,15 @@
 import { useState, useCallback } from 'react';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc } from 'firebase/firestore';
-import { db, auth } from '../services/firebase';
+import { db } from '../services/firebase';
 
 export const useInventory = () => {
   const [ingredients, setIngredients] = useState([]);
   const [baseRecipes, setBaseRecipes] = useState([]);
-  const [blockedDates, setBlockedDates] = useState([]); // NOVO: Feriados/Folgas
+  const [blockedDates, setBlockedDates] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1"; // <-- SUA CHAVE DE SEMPRE
+  const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
 
-  // 1. Busca Tudo (Insumos, Receitas e Datas Bloqueadas)
   const fetchInventory = useCallback(async () => {
     if (!adminUid) return;
     setLoading(true);
@@ -21,14 +20,12 @@ export const useInventory = () => {
       const recipeSnap = await getDocs(collection(db, `admins/${adminUid}/baseRecipes`));
       setBaseRecipes(recipeSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
-      // Puxa o calendário bloqueado (fica num documento fixo)
       const calSnap = await getDoc(doc(db, `admins/${adminUid}/config`, 'calendar'));
       if (calSnap.exists()) setBlockedDates(calSnap.data().blockedDates || []);
-    } catch (error) { console.error("Erro no estoque:", error); } 
+    } catch (error) { console.error(error); } 
     finally { setLoading(false); }
   }, []);
 
-  // 2. CRUD Ingredientes
   const saveIngredient = async (id, data) => {
     if (!adminUid) return;
     if (id) await updateDoc(doc(db, `admins/${adminUid}/ingredients`, id), data);
@@ -43,7 +40,6 @@ export const useInventory = () => {
     }
   };
 
-  // 3. CRUD Receitas Base
   const saveBaseRecipe = async (id, data) => {
     if (!adminUid) return;
     if (id) await updateDoc(doc(db, `admins/${adminUid}/baseRecipes`, id), data);
@@ -51,50 +47,70 @@ export const useInventory = () => {
     await fetchInventory();
   };
 
-  const calculateRecipeCost = (recipeIngredients) => {
+  // CÁLCULO DE CUSTO RECURSIVO (Lê ingredientes e outras massas)
+  const calculateRecipeCost = (recipeItems) => {
+    if (!recipeItems) return 0;
     let totalCost = 0;
-    recipeIngredients.forEach(req => {
-      const dbIng = ingredients.find(i => i.id === req.ingredientId);
-      if (dbIng) {
-        const costPerUnit = dbIng.packagePrice / dbIng.packageSize;
-        let usageCost = costPerUnit * req.amount;
-        if (dbIng.hasWaste) usageCost *= 1.02;
-        totalCost += usageCost;
+    
+    recipeItems.forEach(req => {
+      if (req.type === 'ingredient') {
+        const dbIng = ingredients.find(i => i.id === req.id);
+        if (dbIng) {
+          const costPerUnit = dbIng.packagePrice / dbIng.packageSize;
+          let usageCost = costPerUnit * req.amount;
+          if (dbIng.hasWaste) usageCost *= 1.02;
+          totalCost += usageCost;
+        }
+      } else if (req.type === 'baseRecipe') {
+        const parentRecipe = baseRecipes.find(r => r.id === req.id);
+        if (parentRecipe && parentRecipe.yieldAmount > 0) {
+          const parentCost = calculateRecipeCost(parentRecipe.ingredients); // Chama ela mesma!
+          const costPerGram = parentCost / parentRecipe.yieldAmount;
+          totalCost += costPerGram * req.amount;
+        }
       }
     });
     return totalCost;
   };
 
-  // 4. MATEMÁTICA DO SIMULADOR E BAIXA NO ESTOQUE
-  const deductIngredientsForBatch = async (recipeId, multiplier) => {
-    if (!adminUid) return false;
-    const recipe = baseRecipes.find(r => r.id === recipeId);
-    if (!recipe) return false;
+  // BAIXA RECURSIVA DO ESTOQUE
+  const deductIngredientsForBatch = async (recipeItems, multiplier) => {
+    if (!adminUid || !recipeItems) return false;
 
     try {
-      const promises = recipe.ingredients.map(req => {
-        const dbIng = ingredients.find(i => i.id === req.ingredientId);
-        if (dbIng) {
-          const amountUsed = req.amount * multiplier;
-          // Subtrai do estoque atual o quanto a receita mandou
-          const newStock = Math.max(0, (dbIng.currentStock || 0) - amountUsed);
-          return updateDoc(doc(db, `admins/${adminUid}/ingredients`, dbIng.id), { currentStock: newStock });
-        }
-        return Promise.resolve();
-      });
+      const promises = [];
+      
+      const processItems = (items, mult) => {
+        items.forEach(req => {
+          if (req.type === 'ingredient') {
+            const dbIng = ingredients.find(i => i.id === req.id);
+            if (dbIng) {
+              const amountUsed = req.amount * mult;
+              const newStock = Math.max(0, (dbIng.currentStock || 0) - amountUsed);
+              promises.push(updateDoc(doc(db, `admins/${adminUid}/ingredients`, dbIng.id), { currentStock: newStock }));
+            }
+          } else if (req.type === 'baseRecipe') {
+            const parentRecipe = baseRecipes.find(r => r.id === req.id);
+            if (parentRecipe) {
+              const parentMult = (req.amount * mult) / parentRecipe.yieldAmount;
+              processItems(parentRecipe.ingredients, parentMult); // Entra na massa mãe e baixa os insumos dela
+            }
+          }
+        });
+      };
+
+      processItems(recipeItems, multiplier);
       await Promise.all(promises);
-      await fetchInventory(); // Atualiza a tela
+      await fetchInventory();
       return true;
     } catch (error) { return false; }
   };
 
-  // 5. Salva Datas Bloqueadas
   const toggleBlockedDate = async (dateStr) => {
     if (!adminUid) return;
     let newBlocked = [...blockedDates];
     if (newBlocked.includes(dateStr)) newBlocked = newBlocked.filter(d => d !== dateStr);
     else newBlocked.push(dateStr);
-
     await setDoc(doc(db, `admins/${adminUid}/config`, 'calendar'), { blockedDates: newBlocked }, { merge: true });
     await fetchInventory();
   };
