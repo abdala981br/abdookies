@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom'; 
-import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, TrendingDown, Check, Edit2, Crown, AlertOctagon, Pin, Clock, AlertTriangle, Receipt, FileText, ArrowUpRight, ArrowDownRight, ExternalLink, Award, UserPlus, HeartHandshake } from 'lucide-react';
+import { LayoutDashboard, DollarSign, Cookie, Users, TrendingUp, TrendingDown, Check, Edit2, Crown, AlertOctagon, Pin, Clock, AlertTriangle, Receipt, FileText, ArrowUpRight, ArrowDownRight, Award, UserPlus, HeartHandshake, Star } from 'lucide-react';
 import { collection, getDocs, deleteDoc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useDashboard } from '../../hooks/useDashboard';
@@ -12,9 +12,7 @@ import { Modal } from '../../components/ui/Modal';
 
 const safeFormatDate = (dateData) => {
   if (!dateData) return '-';
-  if (typeof dateData === 'string') {
-    return dateData.split('T')[0].split('-').reverse().join('/');
-  }
+  if (typeof dateData === 'string') return dateData.split('T')[0].split('-').reverse().join('/');
   if (dateData.toDate) {
     const d = dateData.toDate();
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -66,10 +64,8 @@ export const Dashboard = () => {
   };
 
   const handleFactoryReset = async () => {
-    const confirm1 = window.confirm("⚠️ ATENÇÃO: Isso vai ZERAR todas as vendas, faturamento, clientes e pedidos pendentes. Deseja continuar?");
-    if (!confirm1) return;
-    const confirm2 = window.prompt("Digite 'BETA' em maiúsculo para confirmar a exclusão de todo o histórico:");
-    if (confirm2 !== 'BETA') return alert("Operação cancelada.");
+    if (!window.confirm("⚠️ ATENÇÃO: Isso vai ZERAR todas as vendas, faturamento, clientes e pedidos pendentes. Deseja continuar?")) return;
+    if (window.prompt("Digite 'BETA' em maiúsculo para confirmar a exclusão de todo o histórico:") !== 'BETA') return alert("Operação cancelada.");
 
     setIsResetting(true);
     const adminUid = "t10jLgBCkvTn2AtimF3hEWc5lLw1";
@@ -117,6 +113,7 @@ export const Dashboard = () => {
           </h1>
           <p className="text-sm text-gray-500">Acompanhe métricas avançadas e suas urgências.</p>
         </div>
+
         <div className="flex bg-white dark:bg-gray-800 rounded-lg p-1 shadow-sm border border-gray-200 dark:border-gray-700">
           <button onClick={() => setTimeFilter('7days')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === '7days' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>7 Dias</button>
           <button onClick={() => setTimeFilter('month')} className={`px-4 py-1.5 rounded-md text-sm font-bold transition-colors ${timeFilter === 'month' ? 'bg-brand text-yellow-900 shadow' : 'text-gray-500 hover:text-gray-800 dark:hover:text-white'}`}>Este Mês</button>
@@ -152,14 +149,23 @@ export const Dashboard = () => {
           <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.itemsSold} un.</p>
         </Card>
 
-        {/* NOVO CARD: COM NÚMEROS BRUTOS DE CLIENTES */}
+        {/* O CARD DE CLIENTES ATIVOS COM AS 3 FAIXAS DE FIDELIDADE (%) */}
         <button onClick={() => navigate('/admin/customers')} className="text-left hover:scale-[1.02] transition-transform">
           <Card className="flex flex-col justify-between p-5 border-t-4 border-purple-500 h-full cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/80">
             <div className="flex items-center gap-3 mb-2"><Users size={20} className="text-purple-600" /><p className="text-sm font-bold text-gray-500">Compradores Ativos</p></div>
-            <p className="text-3xl font-black text-gray-800 dark:text-white">{metrics.customersCount} Pessoas</p>
-            <div className="flex gap-3 text-[10px] mt-2 font-bold uppercase tracking-wider">
-              <span className="text-brand-dark flex items-center gap-1"><UserPlus size={12}/> {Math.ceil(metrics.customersCount * (1 - metrics.loyalCustomersPercent / 100))} Novos</span>
-              <span className="text-purple-600 flex items-center gap-1"><HeartHandshake size={12}/> {Math.floor(metrics.customersCount * (metrics.loyalCustomersPercent / 100))} Fiéis</span>
+            <p className="text-3xl font-black text-gray-800 dark:text-white mb-2">{metrics.customersCount} Pessoas</p>
+            
+            {/* BARRA TRIPLA DE FIDELIDADE */}
+            <div className="w-full h-2 rounded-full overflow-hidden flex mb-2">
+              <div className="h-full bg-blue-400 transition-all" style={{width: `${metrics.loyaltyStats.newCustPercent}%`}} title="Novos (1 Compra)"></div>
+              <div className="h-full bg-brand transition-all" style={{width: `${metrics.loyaltyStats.loyalPercent}%`}} title="Fiéis (2 a 4 Compras)"></div>
+              <div className="h-full bg-purple-600 transition-all" style={{width: `${metrics.loyaltyStats.superLoyalPercent}%`}} title="Super Fiéis (5+ Compras)"></div>
+            </div>
+
+            <div className="flex justify-between text-[9px] font-bold uppercase tracking-wider text-gray-500">
+              <span className="text-blue-500">{metrics.loyaltyStats.newCustPercent.toFixed(0)}% Novos</span>
+              <span className="text-brand-dark">{metrics.loyaltyStats.loyalPercent.toFixed(0)}% Fiel</span>
+              <span className="text-purple-600">{metrics.loyaltyStats.superLoyalPercent.toFixed(0)}% Super</span>
             </div>
           </Card>
         </button>
@@ -202,7 +208,7 @@ export const Dashboard = () => {
               </div>
             </Card>
 
-            {/* O NOVO RANKING DIRETO NO DASHBOARD! */}
+            {/* O RANKING DE CLIENTES (COM SUPER FIEL) */}
             <Card className="flex flex-col">
               <h3 className="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2 mb-6"><Award className="text-blue-500" /> Melhores Clientes (LTV)</h3>
               <div className="flex flex-col gap-4 flex-1">
@@ -212,7 +218,10 @@ export const Dashboard = () => {
                       <div className="flex items-center gap-3 cursor-pointer group" onClick={() => navigate(`/admin/customers?dossier=${encodeURIComponent(c.name)}`)}>
                         <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-xs group-hover:bg-blue-600 group-hover:text-white transition-colors">{index + 1}º</div>
                         <div>
-                          <p className="font-bold text-sm text-gray-800 dark:text-white group-hover:underline truncate max-w-[120px]">{c.name}</p>
+                          <p className="font-bold text-sm text-gray-800 dark:text-white group-hover:underline truncate max-w-[120px] flex items-center gap-1">
+                            {c.name}
+                            {c.purchases >= 5 && <Star size={10} className="text-purple-500" fill="currentColor"/>} {/* A ESTRELA DE SUPER FIEL! */}
+                          </p>
                           <p className="text-[10px] text-gray-500">{c.purchases} compras</p>
                         </div>
                       </div>
@@ -230,17 +239,17 @@ export const Dashboard = () => {
               {isEditingGoals ? <button onClick={handleSaveGoals} className="flex items-center gap-1 text-sm bg-green-500 text-white px-2 py-1 rounded"><Check size={16} /></button> : <button onClick={() => setIsEditingGoals(true)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-brand"><Edit2 size={16} /></button>}
             </div>
             <div className="mb-6">
-               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Diária {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span><span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span></div>
+               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Diária {isEditingGoals && <input type="number" className="border ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.daily} onChange={e=>setGoals({...goals, daily: e.target.value})}/>}</span><span className="text-brand-dark">{salesPercentDaily.toFixed(0)}%</span></div>
                <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-brand rounded-full transition-all" style={{width:`${salesPercentDaily}%`}}></div></div>
             </div>
             <div className="mb-6">
-               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Semanal {isEditingGoals && <input type="number" className="border border-gray-300 dark:border-gray-600 rounded ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span><span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span></div>
+               <div className="flex justify-between text-sm font-bold mb-1 text-gray-800 dark:text-gray-200"><span>Semanal {isEditingGoals && <input type="number" className="border ml-2 w-16 px-1 text-gray-900 dark:text-white bg-white dark:bg-gray-800 outline-none" value={goals.weekly} onChange={e=>setGoals({...goals, weekly: e.target.value})}/>}</span><span className="text-blue-600">{salesPercentWeekly.toFixed(0)}%</span></div>
                <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full"><div className="h-full bg-blue-500 rounded-full transition-all" style={{width:`${salesPercentWeekly}%`}}></div></div>
             </div>
             <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl text-center border border-blue-100 dark:border-blue-800/50">
               <p className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider mb-1">Projeção do Mês (Faturamento)</p>
               <p className="text-2xl font-black text-blue-800 dark:text-blue-300">R$ {monthlyProjection.toFixed(2)}</p>
-              <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo de vendas atual for mantido pelas próximas 4 semanas.</p>
+              <p className="text-[10px] text-gray-500 mt-1 italic">Se o ritmo atual se mantiver.</p>
             </div>
           </Card>
         </div>
