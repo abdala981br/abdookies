@@ -9,28 +9,31 @@ import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
 export const Inventory = () => {
-  const { ingredients, baseRecipes, blockedDates, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, toggleBlockedDate } = useInventory();
-  const { products, fetchProducts, batchUpdateStock } = useCatalog();
+  const { ingredients, baseRecipes, loading, fetchInventory, saveIngredient, deleteIngredient, saveBaseRecipe, calculateRecipeCost, deductIngredientsForBatch } = useInventory();
+  const { products, blockedDates, fetchProducts, batchUpdateStock, addBlockedPeriod, removeBlockedPeriod } = useCatalog();
   const { pendingOrders, fetchPendingOrders } = useOperations(); 
   
   const [activeTab, setActiveTab] = useState('ingredients');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [ingForm, setIngForm] = useState({ name: '', packagePrice: '', packageSize: '', currentStock: '', hasWaste: false });
+  
+  // O FORMULÁRIO DE RECEITA AGORA ACEITA INGREDIENTES E OUTRAS RECEITAS
   const [recipeForm, setRecipeForm] = useState({ name: '', yieldAmount: '', ingredients: [] });
+  
   const [periodForm, setPeriodForm] = useState({ startDate: '', endDate: '', reason: '' });
 
   const [isCalcOpen, setIsCalcOpen] = useState(false);
+  const [calcRecipeId, setCalcRecipeId] = useState('');
+  const [calcMultiplier, setCalcMultiplier] = useState(1);
   const [calcDate, setCalcDate] = useState(new Date().toISOString().split('T')[0]);
-  
-  // A NOVA CALCULADORA REVERSA SÓ PRECISA SABER QUAIS COOKIES VOCÊ QUER VENDER
-  const [productionList, setProductionList] = useState([]); 
+  const [allocations, setAllocations] = useState([]); 
 
   useEffect(() => { fetchInventory(); fetchProducts(); fetchPendingOrders(); }, [fetchInventory, fetchProducts, fetchPendingOrders]);
 
   const openModal = (item = null) => {
     if (activeTab === 'ingredients') setIngForm(item ? { ...item } : { name: '', packagePrice: '', packageSize: '', currentStock: '', hasWaste: false });
-    else setRecipeForm(item ? { ...item } : { name: '', yieldAmount: '', ingredients: [] });
+    else setRecipeForm(item ? { ...item, ingredients: item.ingredients || [] } : { name: '', yieldAmount: '', ingredients: [] });
     setEditingItem(item);
     setIsModalOpen(true);
   };
@@ -44,114 +47,48 @@ export const Inventory = () => {
 
   const handleAddPeriod = () => {
     if(!periodForm.startDate || !periodForm.reason) return alert("Preencha o motivo e a data inicial.");
-    toggleBlockedDate({ startDate: periodForm.startDate, endDate: periodForm.endDate || periodForm.startDate, reason: periodForm.reason });
+    addBlockedPeriod({ startDate: periodForm.startDate, endDate: periodForm.endDate || periodForm.startDate, reason: periodForm.reason });
     setPeriodForm({ startDate: '', endDate: '', reason: '' });
   };
 
-  const addIngredientToRecipe = (ingredientId) => {
-    if (!ingredientId || recipeForm.ingredients.find(i => i.ingredientId === ingredientId)) return;
-    setRecipeForm({ ...recipeForm, ingredients: [...recipeForm.ingredients, { ingredientId, amount: 0 }] });
+  // A MÁGICA: A RECEITA AGORA ACEITA INSUMO OU OUTRA RECEITA
+  const addRecipeItem = (e) => {
+    const value = e.target.value;
+    if (!value) return;
+    const [type, id] = value.split('|'); 
+    const exists = recipeForm.ingredients.find(i => i.id === id);
+    if (!exists) setRecipeForm({ ...recipeForm, ingredients: [...recipeForm.ingredients, { id, type, amount: 0 }] });
   };
-  const updateRecipeIngredientAmount = (id, amount) => setRecipeForm({ ...recipeForm, ingredients: recipeForm.ingredients.map(i => i.ingredientId === id ? { ...i, amount: Number(amount) } : i) });
+  const updateRecipeItemAmount = (id, amount) => setRecipeForm({ ...recipeForm, ingredients: recipeForm.ingredients.map(i => i.id === id ? { ...i, amount: Number(amount) } : i) });
 
-  // ====================================================================================
-  // O NOVO MOTOR MATEMÁTICO DO PCP (LÊ OS COOKIES E DESCOBRE OS INGREDIENTES SOZINHO)
-  // ====================================================================================
-  
-  const addProductToProduce = () => setProductionList([...productionList, { productId: '', qty: 1 }]);
-  const updateProduceList = (index, field, value) => { const newList = [...productionList]; newList[index][field] = value; setProductionList(newList); };
-  const removeProductToProduce = (index) => setProductionList(productionList.filter((_, i) => i !== index));
+  // A CALCULADORA DE FORNADAS RESTAURADA! (Foco na Massa)
+  const selectedRecipe = baseRecipes.find(r => r.id === calcRecipeId);
+  const totalDoughAvailable = selectedRecipe ? selectedRecipe.yieldAmount * calcMultiplier : 0;
+  const totalDoughUsed = allocations.reduce((acc, alloc) => acc + (alloc.weight * alloc.qty), 0);
+  const leftoverDough = totalDoughAvailable - totalDoughUsed;
 
-  const calculateProductionDemand = () => {
-    const demand = {}; // { 'idIngrediente': gramasTotaisExigidas }
-    
-    productionList.forEach(item => {
-      const prod = products.find(p => p.id === item.productId);
-      if (prod && prod.recipeItems && item.qty > 0) {
-        
-        prod.recipeItems.forEach(ri => {
-          if (ri.type === 'ingredient') {
-            if(!demand[ri.id]) demand[ri.id] = 0;
-            demand[ri.id] += ri.amount * item.qty;
-          } 
-          else if (ri.type === 'baseRecipe') {
-            // Se o cookie gasta Massa, a gente entra na massa e pega os ingredientes
-            const bRec = baseRecipes.find(b => b.id === ri.id);
-            if (bRec && bRec.ingredients && bRec.yieldAmount > 0) {
-              const proportion = ri.amount / bRec.yieldAmount; 
-              bRec.ingredients.forEach(bing => {
-                if(!demand[bing.ingredientId]) demand[bing.ingredientId] = 0;
-                demand[bing.ingredientId] += (bing.amount * proportion) * item.qty;
-              });
-            }
-          }
-        });
-      }
-    });
-    return demand;
-  };
-
-  const productionDemand = calculateProductionDemand();
-  let canProduce = true;
-  const shoppingList = [];
-  let marketCost = 0;
-
-  Object.keys(productionDemand).forEach(ingId => {
-    const dbIng = ingredients.find(i => i.id === ingId);
-    if (dbIng) {
-      const requiredGrams = productionDemand[ingId];
-      const currentStock = dbIng.currentStock || 0;
-      
-      if (currentStock < requiredGrams) {
-        canProduce = false;
-        const deficit = requiredGrams - currentStock;
-        const packagesNeeded = Math.ceil(deficit / dbIng.packageSize);
-        const cost = packagesNeeded * dbIng.packagePrice;
-        marketCost += cost;
-        shoppingList.push({ name: dbIng.name, qty: packagesNeeded, cost });
-      }
-    }
-  });
+  const addAllocation = () => setAllocations([...allocations, { productId: '', weight: 80, qty: 0 }]);
+  const updateAllocation = (index, field, value) => { const newAlloc = [...allocations]; newAlloc[index][field] = value; setAllocations(newAlloc); };
+  const removeAllocation = (index) => setAllocations(allocations.filter((_, i) => i !== index));
 
   const handleLaunchBatch = async () => {
-    if (!canProduce) return alert("Falta ingredientes na despensa! Verifique a lista de compras vermelha.");
-    const validItems = productionList.filter(a => a.productId && a.qty > 0);
-    if (validItems.length === 0) return alert("Adicione cookies para produzir.");
-    if(!window.confirm(`Isso vai descontar os insumos exatos do estoque físico e colocar os cookies na Vitrine! Confirmar?`)) return;
+    if (leftoverDough < 0) return alert("Você está usando mais massa do que a receita produz!");
+    if(!window.confirm(`Você vai assar e enviar os cookies para a vitrine no dia ${calcDate.split('-').reverse().join('/')}. Os ingredientes serão descontados do seu estoque físico. Confirmar?`)) return;
 
-    try {
-      // 1. DÁ BAIXA FÍSICA E CIRÚRGICA NOS INGREDIENTES
-      const promises = Object.keys(productionDemand).map(async (ingId) => {
-        const requiredGrams = productionDemand[ingId];
-        const dbIng = ingredients.find(i => i.id === ingId);
-        if (dbIng) {
-          const newStock = Math.max(0, (dbIng.currentStock || 0) - requiredGrams);
-          await saveIngredient(dbIng.id, { ...dbIng, currentStock: newStock }); 
-        }
-      });
-      await Promise.all(promises);
+    // Desconta todos os ingredientes que compõem essa massa (mesmo os que estão dentro de outras massas)
+    const deductSuccess = await deductIngredientsForBatch(selectedRecipe.ingredients, calcMultiplier);
+    if(!deductSuccess) return alert("Erro ao baixar insumos.");
 
-      // 2. INJETA OS COOKIES PERFEITOS NA VITRINE ONLINE
-      const updates = validItems.map(alloc => {
-        const prod = products.find(p => p.id === alloc.productId);
-        return { productId: alloc.productId, newStock: (prod.stock || 0) + Number(alloc.qty), date: calcDate };
-      });
+    const validAllocations = allocations.filter(a => a.productId && a.qty > 0);
+    const updates = validAllocations.map(alloc => {
+      const prod = products.find(p => p.id === alloc.productId);
+      return { productId: alloc.productId, newStock: (prod.stock || 0) + Number(alloc.qty), date: calcDate };
+    });
 
-      const success = await batchUpdateStock(updates);
-      if (success) { 
-        alert("🎉 Fornada Injetada e Insumos debitados com sucesso!"); 
-        setProductionList([]); setIsCalcOpen(false); 
-      }
-    } catch (error) { alert("Erro ao concluir a operação."); }
+    const success = await batchUpdateStock(updates);
+    if (success) { alert("Fornada Injetada! Estoque Atualizado!"); setAllocations([]); setCalcRecipeId(''); setIsCalcOpen(false); }
   };
 
-  const getReservedCount = (productName) => {
-    let count = 0;
-    pendingOrders.forEach(order => { if(order.items) order.items.forEach(item => { if (item.name === productName) count += item.quantity; }); });
-    return count;
-  };
-
-  // MATEMÁTICA DE LISTA DE COMPRAS GERAL DA COZINHA
   const getIngredientDemand = () => {
     const demandMap = {}; 
     pendingOrders.forEach(order => {
@@ -159,21 +96,23 @@ export const Inventory = () => {
         order.items.forEach(item => {
           const product = products.find(p => p.name === item.name);
           if (product && product.recipeItems) {
-            product.recipeItems.forEach(ri => {
-              if (ri.type === 'ingredient') {
-                if(!demandMap[ri.id]) demandMap[ri.id] = 0;
-                demandMap[ri.id] += ri.amount * item.quantity;
-              } else if (ri.type === 'baseRecipe') {
-                const baseRec = baseRecipes.find(b => b.id === ri.id);
-                if (baseRec && baseRec.ingredients) {
-                  const massMultiplier = ri.amount / baseRec.yieldAmount; 
-                  baseRec.ingredients.forEach(bi => {
-                    if(!demandMap[bi.ingredientId]) demandMap[bi.ingredientId] = 0;
-                    demandMap[bi.ingredientId] += (bi.amount * massMultiplier) * item.quantity;
-                  });
+            
+            // Função recursiva para descer até o pó da farinha se tiver massa dentro de massa
+            const processItems = (items, mult) => {
+              items.forEach(ri => {
+                if (ri.type === 'ingredient') {
+                  if(!demandMap[ri.id]) demandMap[ri.id] = 0;
+                  demandMap[ri.id] += ri.amount * mult;
+                } else if (ri.type === 'baseRecipe') {
+                  const baseRec = baseRecipes.find(b => b.id === ri.id);
+                  if (baseRec && baseRec.ingredients) {
+                    processItems(baseRec.ingredients, (ri.amount / baseRec.yieldAmount) * mult);
+                  }
                 }
-              }
-            });
+              });
+            };
+            
+            processItems(product.recipeItems, item.quantity);
           }
         });
       }
@@ -187,7 +126,7 @@ export const Inventory = () => {
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-center">
         <div><h1 className="text-2xl font-black text-gray-800 dark:text-white flex items-center gap-2"><PackageSearch /> Estoque & PCP</h1></div>
-        <Button onClick={() => setIsCalcOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white"><Calculator size={20} className="mr-2 hidden sm:block"/> Lançar Produção</Button>
+        <Button onClick={() => setIsCalcOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white"><Calculator size={20} className="mr-2 hidden sm:block"/> Preparar Vitrine</Button>
       </div>
 
       <div className="flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
@@ -297,7 +236,7 @@ export const Inventory = () => {
                           {period.startDate !== period.endDate && <><ArrowRight size={14}/> {period.endDate.split('-').reverse().join('/')}</>}
                         </span>
                       </div>
-                      <button onClick={() => toggleBlockedDate(period.id)} className="p-2 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg"><Trash2 size={20}/></button>
+                      <button onClick={() => removeBlockedPeriod(period.id)} className="p-2 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-lg"><Trash2 size={20}/></button>
                     </div>
                   ))}
                 </div>
@@ -307,77 +246,80 @@ export const Inventory = () => {
         )}
       </div>
 
-      {/* A NOVA CALCULADORA REVERSA */}
+      {/* CALCULADORA ANTIGA RETORNOU! */}
       {isCalcOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm p-0 md:p-4 transition-all">
           <div className="bg-white dark:bg-gray-900 w-full max-w-2xl h-full md:rounded-2xl shadow-2xl flex flex-col animate-in slide-in-from-right">
-            
             <div className="p-4 flex justify-between items-center border-b dark:border-gray-800 bg-orange-50 dark:bg-orange-900/10 md:rounded-t-2xl shrink-0">
-              <h2 className="text-lg font-black text-orange-600 flex items-center gap-2"><Calculator /> Lançar Produção</h2>
+              <h2 className="text-lg font-black text-orange-600 flex items-center gap-2"><Calculator /> Preparar Vitrine (PCP)</h2>
               <button onClick={() => setIsCalcOpen(false)} className="p-2 bg-white dark:bg-gray-800 rounded-full hover:bg-gray-100"><X size={20}/></button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
-              
-              <div className="bg-orange-50 dark:bg-orange-900/10 p-4 rounded-xl border border-orange-200 dark:border-orange-800/30">
-                <p className="text-sm font-medium text-orange-800 dark:text-orange-300">
-                  Diga quais cookies você quer enviar para a vitrine. O sistema fará toda a matemática da ficha técnica de cada um para você!
-                </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
+                <div className="flex flex-col gap-1 md:col-span-2">
+                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Qual Massa Base vai bater?</label>
+                  <select className="p-3 border rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-white outline-none" value={calcRecipeId} onChange={e => setCalcRecipeId(e.target.value)}>
+                    <option value="">Selecione uma receita...</option>
+                    {baseRecipes.map(r => <option key={r.id} value={r.id}>{r.name} (Rende {r.yieldAmount}g)</option>)}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">Qtd Receitas</label>
+                  <input type="number" min="0.5" step="0.5" className="p-3 border rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-white outline-none font-black text-center" value={calcMultiplier} onChange={e => setCalcMultiplier(Number(e.target.value))} />
+                </div>
               </div>
 
-              <div>
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-bold text-gray-800 dark:text-white">O que você vai produzir?</h3>
-                  <Button onClick={addProductToProduce} className="bg-blue-600 hover:bg-blue-700 py-1 text-sm"><Plus size={16}/> Add Cookie</Button>
-                </div>
-                
-                {productionList.length === 0 ? <p className="text-gray-500 text-center py-6 border-2 border-dashed rounded-lg dark:border-gray-700">Nenhum produto selecionado.</p> : 
-                  productionList.map((alloc, i) => (
-                  <div key={i} className="flex flex-col md:flex-row gap-2 mb-3 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg items-center border dark:border-gray-700 shadow-sm">
-                    <select className="flex-1 w-full p-2 border rounded-lg bg-white dark:bg-gray-900 text-sm font-bold text-gray-800 dark:text-white" value={alloc.productId} onChange={e => updateProduceList(i, 'productId', e.target.value)}>
-                      <option value="">Selecione da Ficha Técnica...</option>
-                      {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
-                    
-                    <div className="flex items-center justify-between w-full md:w-auto gap-3">
-                      <div className="flex flex-col items-center">
-                        <span className="text-[10px] text-gray-500 font-bold uppercase">Unidades</span>
-                        <input type="number" min="1" className="w-16 p-2 border rounded-lg bg-white dark:bg-gray-900 text-sm text-center font-black text-brand-dark" value={alloc.qty} onChange={e => updateProduceList(i, 'qty', Number(e.target.value))} />
-                      </div>
-                      <button onClick={() => removeProductToProduce(i)} className="text-red-500 hover:text-red-700 p-2 mt-4"><Trash2 size={18}/></button>
-                    </div>
+              {selectedRecipe ? (
+                <div>
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="font-bold text-gray-800 dark:text-white">Para quais produtos a massa vai?</h3>
+                    <Button onClick={addAllocation} className="bg-blue-600 hover:bg-blue-700 py-1 text-sm"><Plus size={16}/> Add Cookie</Button>
                   </div>
-                ))}
-              </div>
-
-              {/* LISTA DE COMPRAS DINÂMICA (Se faltar insumo) */}
-              {!canProduce && productionList.length > 0 && (
-                <div className="bg-red-50 dark:bg-red-900/20 p-5 rounded-xl border border-red-200 dark:border-red-800 animate-in fade-in">
-                  <h3 className="font-black text-red-600 dark:text-red-400 flex items-center gap-2 mb-3"><ShoppingCart size={18}/> O seu estoque acabou! Vá ao Mercado.</h3>
-                  <p className="text-xs text-red-800 dark:text-red-300 mb-3">Você não tem ingredientes na despensa para bater as massas desses cookies.</p>
-                  <ul className="text-sm text-red-800 dark:text-red-300 space-y-1 mb-4 font-medium bg-white/50 dark:bg-black/20 p-3 rounded">
-                    {shoppingList.map((item, idx) => <li key={idx}>• Comprar <strong className="text-red-600">{item.qty}x</strong> {item.name} <span className="text-xs opacity-70">(R$ {item.cost.toFixed(2)})</span></li>)}
-                  </ul>
-                  <p className="text-sm font-black text-red-500 border-t border-red-200 dark:border-red-800/50 pt-3 flex justify-between">
-                    <span>Custo Estimado da Compra:</span> <span>R$ {marketCost.toFixed(2)}</span>
-                  </p>
+                  {allocations.map((alloc, i) => (
+                    <div key={i} className="flex flex-col md:flex-row gap-2 mb-3 bg-gray-50 dark:bg-gray-800/50 p-2 rounded-lg items-center border dark:border-gray-700">
+                      <select className="flex-1 w-full p-2 border rounded bg-white dark:bg-gray-900 text-sm text-gray-800 dark:text-white" value={alloc.productId} onChange={e => {
+                        const prod = products.find(p => p.id === e.target.value);
+                        updateAllocation(i, 'productId', e.target.value);
+                        // SE ELE ACHAR O PRODUTO, PUXA O PESO PADRÃO AUTOMATICAMENTE
+                        if(prod && prod.weight) updateAllocation(i, 'weight', prod.weight);
+                      }}>
+                        <option value="">Qual Cookie?</option>
+                        {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                      <div className="flex items-center justify-between w-full md:w-auto gap-2">
+                        <div className="flex flex-col items-center">
+                          <span className="text-[10px] text-gray-500 font-bold uppercase">Peso (g)</span>
+                          <input type="number" className="w-16 p-2 border rounded bg-white dark:bg-gray-900 text-sm text-center font-bold text-gray-800 dark:text-white" value={alloc.weight} onChange={e => updateAllocation(i, 'weight', Number(e.target.value))} />
+                        </div>
+                        <span className="font-black text-gray-400">X</span>
+                        <div className="flex flex-col items-center">
+                          <span className="text-[10px] text-gray-500 font-bold uppercase">Unidades</span>
+                          <input type="number" className="w-16 p-2 border rounded bg-white dark:bg-gray-900 text-sm text-center font-black text-brand-dark" value={alloc.qty} onChange={e => updateAllocation(i, 'qty', Number(e.target.value))} />
+                        </div>
+                        <button onClick={() => removeAllocation(i)} className="text-red-500 hover:text-red-700 p-2 mt-4"><Trash2 size={18}/></button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              ) : (
+                <div className="text-center py-10 border-2 border-dashed rounded-xl dark:border-gray-700 text-gray-400 font-bold">Selecione uma massa para começar.</div>
               )}
             </div>
 
             <div className="p-4 border-t border-gray-200 dark:border-gray-800 bg-gray-900 md:rounded-b-2xl shrink-0">
-              <div className="mb-4">
-                <label className="text-sm font-bold mb-1 flex items-center gap-1 text-white"><CalendarClock size={16}/> Data de Produção:</label>
-                <input type="date" className="w-full p-3 rounded-lg bg-gray-800 text-white outline-none border border-gray-700 focus:border-brand transition-colors" value={calcDate} onChange={e => setCalcDate(e.target.value)} />
-                <p className="text-[10px] text-gray-400 mt-2 italic">A data que os cookies ficarão prontos. Isso destrava o calendário da Loja Online.</p>
+              <div className="flex justify-between items-center text-gray-300 text-sm mb-1">
+                <span>Massa Total Disponível:</span><span className="font-bold">{totalDoughAvailable.toFixed(0)}g</span>
               </div>
-              
-              <Button 
-                onClick={handleLaunchBatch} 
-                className={`w-full h-14 text-lg font-black shadow-lg ${!canProduce || productionList.length === 0 ? 'bg-gray-600 text-gray-400 cursor-not-allowed' : 'bg-brand text-yellow-950 hover:bg-brand-dark hover:text-white border-none'}`} 
-                disabled={!canProduce || productionList.length === 0}
-              >
-                {canProduce ? '🚀 ASSAR E INJETAR NA VITRINE' : '⚠️ ESTOQUE INSUFICIENTE'}
+              <div className={`flex justify-between items-center p-3 rounded-lg mb-4 border mt-2 ${leftoverDough < 0 ? 'bg-red-500/20 text-red-400 border-red-500' : 'bg-green-500/20 text-green-400 border-green-500'}`}>
+                <span className="text-sm font-bold uppercase">Restolho (Massa Solta):</span><span className="font-black text-xl">{leftoverDough.toFixed(0)}g</span>
+              </div>
+              <div className="border-t border-gray-700 pt-4 mb-4">
+                <label className="text-sm font-bold mb-1 flex items-center gap-1 text-white"><CalendarClock size={16}/> Data de Produção:</label>
+                <input type="date" className="w-full p-2 rounded bg-gray-800 text-white outline-none border border-gray-700" value={calcDate} onChange={e => setCalcDate(e.target.value)} />
+              </div>
+              <Button onClick={handleLaunchBatch} className={`w-full h-14 text-lg font-black shadow-lg ${leftoverDough < 0 || allocations.length === 0 ? 'bg-gray-500 text-gray-300' : 'bg-brand text-yellow-950 hover:bg-brand-dark hover:text-white border-none'}`} disabled={!selectedRecipe || leftoverDough < 0 || allocations.length === 0}>
+                🚀 LANÇAR NA VITRINE
               </Button>
             </div>
             
@@ -385,7 +327,7 @@ export const Inventory = () => {
         </div>
       )}
 
-      {/* MODAL INSUMO E RECEITA CONTINUA IGUAL */}
+      {/* MODAL INSUMO E RECEITA */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={activeTab === 'ingredients' ? 'Ingrediente' : 'Receita Base'}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {activeTab === 'ingredients' ? (
@@ -403,15 +345,26 @@ export const Inventory = () => {
               <Input required label="Nome da Massa" value={recipeForm.name} onChange={e => setRecipeForm({...recipeForm, name: e.target.value})} />
               <Input required label="Rendimento (g)" type="number" value={recipeForm.yieldAmount} onChange={e => setRecipeForm({...recipeForm, yieldAmount: e.target.value})} />
               <div className="border p-3 rounded-lg bg-gray-50 dark:bg-gray-800 dark:border-gray-600">
-                <label className="text-sm font-bold mb-2 block dark:text-gray-300">Adicionar Ingrediente</label>
-                <select className="w-full p-3 border rounded-lg mb-3 bg-white dark:bg-gray-900 text-gray-900 dark:text-white" onChange={(e) => addIngredientToRecipe(e.target.value)} defaultValue=""><option value="" disabled>Selecione...</option>{ingredients.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
-                {recipeForm.ingredients.map(req => (
-                  <div key={req.ingredientId} className="flex justify-between items-center gap-2 mb-2 bg-white dark:bg-gray-900 p-2 rounded border dark:border-gray-700">
-                    <span className="text-sm font-bold w-1/2 truncate dark:text-gray-200">{ingredients.find(i => i.id === req.ingredientId)?.name}</span>
-                    <Input type="number" placeholder="Gramas" value={req.amount} onChange={e => updateRecipeIngredientAmount(req.ingredientId, e.target.value)} />
-                    <button type="button" onClick={() => setRecipeForm({...recipeForm, ingredients: recipeForm.ingredients.filter(i => i.ingredientId !== req.ingredientId)})} className="text-red-500"><Trash2 size={18}/></button>
-                  </div>
-                ))}
+                <label className="text-sm font-bold mb-2 block dark:text-gray-300">Ficha Técnica</label>
+                <select className="w-full p-3 border rounded-lg mb-3 bg-white dark:bg-gray-900 text-gray-900 dark:text-white" onChange={(e) => addIngredientToRecipe(e.target.value)} defaultValue="">
+                  <option value="" disabled>Adicionar Insumo ou Massa...</option>
+                  <optgroup label="Massas Bases (Combinação)">
+                    {baseRecipes.map(r => <option key={r.id} value={`baseRecipe|${r.id}`}>{r.name}</option>)}
+                  </optgroup>
+                  <optgroup label="Ingredientes Individuais">
+                    {ingredients.map(i => <option key={i.id} value={`ingredient|${i.id}`}>{i.name}</option>)}
+                  </optgroup>
+                </select>
+                {recipeForm.ingredients.map(req => {
+                  const name = req.type === 'baseRecipe' ? baseRecipes.find(r => r.id === req.id)?.name : ingredients.find(i => i.id === req.id)?.name;
+                  return (
+                    <div key={req.id} className="flex justify-between items-center gap-2 mb-2 bg-white dark:bg-gray-900 p-2 rounded border dark:border-gray-700">
+                      <span className="text-sm font-bold w-1/2 truncate dark:text-gray-200">{name}</span>
+                      <Input type="number" placeholder="Gramas" value={req.amount} onChange={e => updateRecipeIngredientAmount(req.id, e.target.value)} />
+                      <button type="button" onClick={() => setRecipeForm({...recipeForm, ingredients: recipeForm.ingredients.filter(i => i.id !== req.id)})} className="text-red-500"><Trash2 size={18}/></button>
+                    </div>
+                  )
+                })}
               </div>
               <div className="text-right font-black text-brand-dark text-lg">Custo: R$ {calculateRecipeCost(recipeForm.ingredients).toFixed(2)}</div>
             </>
