@@ -72,36 +72,32 @@ export const useInventory = () => {
     return totalCost;
   };
 
-  const deductIngredientsForBatch = async (recipeItems, multiplier) => {
-    if (!adminUid || !recipeItems) return false;
+  // A MATEMÁTICA BRUTA DE DEDUÇÃO!
+  // Em vez de passar a "receita base", a gente passa exatamente as alocações da calculadora pra descontar cookie a cookie.
+  const deductIngredientsForBatch = async (productionDemandMap) => {
+    if (!adminUid || !productionDemandMap) return false;
 
     try {
       const promises = [];
       
-      const processItems = (items, mult) => {
-        items.forEach(req => {
-          if (req.type === 'ingredient') {
-            const dbIng = ingredients.find(i => i.id === req.id);
-            if (dbIng) {
-              const amountUsed = req.amount * mult;
-              const newStock = Math.max(0, (dbIng.currentStock || 0) - amountUsed);
-              promises.push(updateDoc(doc(db, `admins/${adminUid}/ingredients`, dbIng.id), { currentStock: newStock }));
-            }
-          } else if (req.type === 'baseRecipe') {
-            const parentRecipe = baseRecipes.find(r => r.id === req.id);
-            if (parentRecipe) {
-              const parentMult = (req.amount * mult) / parentRecipe.yieldAmount;
-              processItems(parentRecipe.ingredients, parentMult); 
-            }
-          }
-        });
-      };
+      // Passa por todos os ingredientes da demanda que a calculadora apontou e joga na lousa
+      Object.keys(productionDemandMap).forEach(ingId => {
+        const requiredGrams = productionDemandMap[ingId];
+        const dbIng = ingredients.find(i => i.id === ingId);
+        
+        if (dbIng) {
+          const newStock = Math.max(0, (dbIng.currentStock || 0) - requiredGrams);
+          promises.push(updateDoc(doc(db, `admins/${adminUid}/ingredients`, dbIng.id), { currentStock: newStock }));
+        }
+      });
 
-      processItems(recipeItems, multiplier);
       await Promise.all(promises);
       await fetchInventory();
       return true;
-    } catch (error) { return false; }
+    } catch (error) { 
+      console.error(error);
+      return false; 
+    }
   };
 
   const toggleBlockedDate = async (dateStr) => {
