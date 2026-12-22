@@ -101,7 +101,7 @@ export const Storefront = () => {
 
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <h1 className="text-2xl font-black text-brand-dark dark:text-brand">Abdookies.</h1>
+          <img src="/logo.svg" alt="Abdookies" className="h-8 sm:h-9 w-auto" />
           <button onClick={() => setIsCartOpen(true)} className={`relative p-2 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-gray-200 transition-all ${wiggle ? 'scale-125 rotate-12 text-brand-dark' : 'scale-100 text-gray-800 dark:text-white'}`}>
             <ShoppingBag size={24} />
             {totalItems > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full shadow-lg">{totalItems}</span>}
@@ -255,7 +255,7 @@ export const Storefront = () => {
         <div className="max-w-5xl mx-auto px-6 py-10">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-3">
-              <h2 className="text-2xl font-black text-brand-dark dark:text-brand">Abdookies.</h2>
+              <img src="/logo.svg" alt="Abdookies" className="h-10 w-auto self-start" />
               <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed max-w-xs">
                 Assados com carinho, entregues com amor. O seu momento doce do dia.
               </p>

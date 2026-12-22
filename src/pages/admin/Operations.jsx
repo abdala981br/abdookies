@@ -322,12 +322,12 @@ export const Operations = () => {
 
           <div>
             <Card className="sticky top-4 bg-brand-light/20 border-brand/30 dark:bg-brand-dark/10">
-              <h2 className="text-lg font-black text-yellow-950 dark:text-brand-light border-b border-brand/20 pb-2 mb-4 flex items-center gap-2"><Package size={20}/> Resumo da Cozinha</h2>
+              <h2 className="text-lg font-black text-brand-dark dark:text-brand-light border-b border-brand/20 pb-2 mb-4 flex items-center gap-2"><Package size={20}/> Resumo da Cozinha</h2>
               <div className="flex flex-col gap-2">
                 {Object.keys(kitchenSummary).length === 0 ? <p className="text-sm text-gray-500 font-bold">Nada a produzir!</p> : 
                   Object.keys(kitchenSummary).map(prodName => (
                     <div key={prodName} className="flex justify-between items-center bg-white/50 dark:bg-black/20 p-2 rounded border border-brand/10">
-                      <span className="text-sm font-bold text-yellow-950 dark:text-gray-200">{prodName}</span><span className="font-black text-brand-dark dark:text-brand text-lg">{kitchenSummary[prodName]} un.</span>
+                      <span className="text-sm font-bold text-brand-dark dark:text-gray-200">{prodName}</span><span className="font-black text-brand-dark dark:text-brand text-lg">{kitchenSummary[prodName]} un.</span>
                     </div>
                   ))
                 }

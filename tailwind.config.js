@@ -24,10 +24,26 @@ export default {
     extend: {
       colors: {
         brand: {
-          light: '#fde68a',
-          DEFAULT: '#fbbf24', 
-          dark: '#d97706', 
-        }
+          light: '#FFF9F2', // Creme bem claro (fundo)
+          DEFAULT: '#FEA620', // Caramelo dourado (destaque)
+          dark: '#2E1A12', // Marrom cacau escuro (texto/base)
+        },
+        // Branco levemente aquecido para os cartões
+        white: '#FFFDFA',
+        // Neutros aquecidos para combinar com a paleta creme + cacau
+        gray: {
+          50: '#FFF9F2',
+          100: '#FBF0E4',
+          200: '#F0E2D2',
+          300: '#DFCCB8',
+          400: '#B39A85',
+          500: '#8E7461',
+          600: '#6F5545',
+          700: '#51392C',
+          800: '#2E1A12',
+          900: '#1F110B',
+          950: '#140A06',
+        },
       },
       keyframes: {
         float: {

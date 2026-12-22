@@ -63,7 +63,7 @@ export const ProductCard = ({ product }) => {
         ) : (
           <div className="w-full h-full border-2 border-dashed border-brand/30 dark:border-gray-700 bg-brand-light/10 dark:bg-gray-800/50 rounded-xl flex flex-col items-center justify-center p-4 text-center">
             <ImageIcon size={24} className="text-brand-dark/50 dark:text-gray-500 mb-2" />
-            <p className="font-bold text-yellow-900/60 dark:text-brand-light/50 italic text-sm">
+            <p className="font-bold text-brand-dark/60 dark:text-brand-light/50 italic text-sm">
               {randomPhrase}
             </p>
           </div>
@@ -92,7 +92,7 @@ export const ProductCard = ({ product }) => {
           ) : (
             <Button 
               onClick={() => addItem(product)} 
-              className="!p-3 rounded-full bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white shadow-lg transition-transform hover:scale-105"
+              className="!p-3 rounded-full bg-brand hover:bg-brand-dark text-brand-dark hover:text-white shadow-lg transition-transform hover:scale-105"
               aria-label="Adicionar ao carrinho"
             >
               <Plus size={24} />

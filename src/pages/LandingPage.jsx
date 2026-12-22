@@ -87,7 +87,7 @@ export const LandingPage = () => {
             <ArrowLeft size={20} /> Voltar
           </button>
           
-          <button onClick={() => setIsCartOpen(true)} className="relative bg-brand hover:bg-brand-dark text-yellow-950 font-black px-5 py-2 rounded-full flex items-center gap-2 transition-transform hover:scale-105 shadow-md text-sm">
+          <button onClick={() => setIsCartOpen(true)} className="relative bg-brand hover:bg-brand-dark text-brand-dark font-black px-5 py-2 rounded-full flex items-center gap-2 transition-transform hover:scale-105 shadow-md text-sm">
             <ShoppingBag size={16} /> Ver Sacola
             {totalItems > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full shadow-lg">{totalItems}</span>}
           </button>
@@ -101,7 +101,7 @@ export const LandingPage = () => {
           <div className="flex-1 flex flex-col items-center justify-center text-center py-20 px-4">
             <h2 className="text-3xl font-black text-brand-dark dark:text-brand mb-2">{content.title}</h2>
             <p className="text-gray-500 mb-8 max-w-sm">Esta campanha é apenas um banner e não possui página estendida.</p>
-            <button onClick={() => navigate('/')} className="bg-brand text-yellow-950 px-8 py-3 rounded-xl font-bold shadow-lg hover:scale-105 transition-transform">Ir para o Cardápio</button>
+            <button onClick={() => navigate('/')} className="bg-brand text-brand-dark px-8 py-3 rounded-xl font-bold shadow-lg hover:scale-105 transition-transform">Ir para o Cardápio</button>
           </div>
         )}
       </main>

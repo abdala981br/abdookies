@@ -35,10 +35,8 @@ export const Login = () => {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
       <Card className="w-full max-w-md p-8">
         <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 bg-brand-light dark:bg-brand-dark/20 text-brand-dark dark:text-brand flex items-center justify-center rounded-full mb-4">
-            <Lock size={32} />
-          </div>
-          <h1 className="text-2xl font-black text-gray-800 dark:text-white">Admin Abdookies</h1>
+          <img src="/logo.svg" alt="Abdookies" className="h-10 w-auto mb-3" />
+          <h1 className="text-xl font-black text-gray-800 dark:text-white flex items-center gap-2"><Lock size={20} /> Painel Administrativo</h1>
           <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Acesse o painel de controle</p>
         </div>
 

@@ -294,7 +294,7 @@ export const CartDrawer = ({ isOpen, onClose, storePhone }) => {
                   type="button"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCheckout(e); }} 
                   disabled={isSubmitting} 
-                  className="w-full h-12 text-base bg-brand hover:bg-brand-dark active:bg-brand-dark text-yellow-950 hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
+                  className="w-full h-12 text-base bg-brand hover:bg-brand-dark active:bg-brand-dark text-brand-dark hover:text-white rounded-xl font-black flex items-center justify-center transition-all shadow-lg cursor-pointer relative z-50"
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
                   {isSubmitting ? 'Processando...' : `Finalizar (R$ ${finalTotal.toFixed(2)})`}

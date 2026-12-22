@@ -97,7 +97,7 @@ export const Ideas = () => {
                       <span className="truncate max-w-[100px]" title={mainAuthor}>{mainAuthor}</span>
                     </div>
                     {extraCount > 0 && (
-                      <button onClick={() => openAuthorsModal(idea)} className="bg-brand/20 text-brand-dark text-[10px] font-black px-2 py-1 rounded-full hover:bg-brand hover:text-yellow-900 transition-colors">
+                      <button onClick={() => openAuthorsModal(idea)} className="bg-brand/20 text-brand-dark text-[10px] font-black px-2 py-1 rounded-full hover:bg-brand hover:text-brand-dark transition-colors">
                         +{extraCount}
                       </button>
                     )}
@@ -160,7 +160,7 @@ export const Ideas = () => {
               ))}
             </select>
           </div>
-          <Button type="submit" className="mt-4 bg-brand hover:bg-brand-dark text-yellow-950 hover:text-white">
+          <Button type="submit" className="mt-4 bg-brand hover:bg-brand-dark text-brand-dark hover:text-white">
             <Merge size={18} className="mr-2"/> Transferir Votos e Nomes
           </Button>
         </form>

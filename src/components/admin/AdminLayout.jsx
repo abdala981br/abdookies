@@ -31,7 +31,10 @@ export const AdminLayout = ({ children }) => {
       <aside className="w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col hidden md:flex z-50">
         <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
           <div>
-            <h2 className="text-xl font-black text-brand-dark dark:text-brand">Abdookies PRO</h2>
+            <div className="flex items-center gap-2">
+              <img src="/logo.svg" alt="Abdookies" className="h-6 w-auto" />
+              <span className="text-[10px] font-black uppercase tracking-wider bg-brand text-brand-dark px-1.5 py-0.5 rounded">PRO</span>
+            </div>
             <p className="text-xs text-gray-500 truncate mt-1">{user?.email}</p>
           </div>
           <button onClick={toggleTheme} className="p-2 bg-gray-100 dark:bg-gray-700 rounded-full text-gray-500 hover:text-brand transition-colors">
@@ -67,7 +70,10 @@ export const AdminLayout = ({ children }) => {
       <main className="flex-1 flex flex-col overflow-hidden h-full relative">
         {/* Header Mobile (simples) */}
         <header className="md:hidden bg-white dark:bg-gray-800 p-4 flex justify-between items-center border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-lg font-black text-brand-dark dark:text-brand">Abdookies PRO</h2>
+          <div className="flex items-center gap-2">
+            <img src="/logo.svg" alt="Abdookies" className="h-6 w-auto" />
+            <span className="text-[10px] font-black uppercase tracking-wider bg-brand text-brand-dark px-1.5 py-0.5 rounded">PRO</span>
+          </div>
           <div className="flex items-center gap-4">
             <button onClick={toggleTheme} className="text-gray-500">{theme === 'dark' ? <Sun size={20}/> : <Moon size={20}/>}</button>
             <button onClick={handleLogout} className="text-red-500"><LogOut size={24}/></button>

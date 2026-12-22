@@ -43,7 +43,7 @@ const CookieBanner = () => {
             Ao continuar, você aceita nossos <a href="/termos" target="_blank" className="text-brand underline font-bold">Termos de Uso</a>.
           </p>
         </div>
-        <button onClick={handleAccept} className="bg-brand hover:bg-brand-dark text-yellow-950 font-black px-6 py-3 rounded-xl shrink-0 w-full md:w-auto transition-transform hover:scale-105">
+        <button onClick={handleAccept} className="bg-brand hover:bg-brand-dark text-brand-dark font-black px-6 py-3 rounded-xl shrink-0 w-full md:w-auto transition-transform hover:scale-105">
           Aceitar os dois Cookies!
         </button>
       </div>
